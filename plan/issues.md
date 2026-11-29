@@ -1,42 +1,74 @@
 # tuney issues
 
-Static source review of `f2e0484`, 2026-11-29. Findings below describe reachable code paths. Device behavior and platform-specific failure modes were not exercised.
+All nine findings from the source review of `f2e0484` have fixes in this update.
+The macOS test suite passed with 665 tests. The new MIDI and speech regression
+cases use fake backends.
 
-## P1: Stopping replay can leave external MIDI notes sounding
+## P1: MIDI notes left sounding after replay stops
 
-[KeyRecorder.on_replay](../tuney/app/key_recorder.py#L94) stops the sequencer and calls [Player.stop_all](../tuney/audio/player.py#L253), which releases only the synthesizer's voices. Stop replay between a MIDI note-on and its scheduled note-off: subsequent callbacks are discarded, while the external synth has already received the note-on. The same problem occurs when the loop window cuts off a release. Track the MIDI notes owned by replay and release them on stop and at loop boundaries. Verify with a fake output port, including a second stop with no outstanding notes.
+Fixed. Replay records the port, channel, and note of each successful MIDI
+note-on. It releases outstanding notes when replay stops or reaches a loop
+boundary. Repeated cleanup sends no duplicate releases. Tests cover both paths
+with a fake MIDI output and a nondefault channel and note offset.
+[Replay delivery and cleanup](../tuney/app/key_recorder.py).
 
-## P2: A recording queue overflow discards audio already accepted
+## P2: Recording overflow discarded accepted audio
 
-[Recording.write and its worker](../tuney/audio/recording.py#L25) share one error field for queue overflow and disk failure. When the producer finds a full queue it sets that field. The consumer then removes every previously queued block without writing it, even when the disk is healthy and catches up. The recording can lose up to a queue's worth of audio before the first rejected block. Stop accepting new blocks on overflow, drain the accepted prefix, and still report the overrun at close. A stalled writer and a small queue would make this deterministic to test.
+Fixed. Queue overflow blocks further submissions while the writer drains the
+accepted blocks. The overrun still reaches the caller and audio diagnostics.
+The overflow test checks that both accepted blocks reach the WAV file.
+[Recording](../tuney/audio/recording.py).
 
-## P2: Completed GUI timers accumulate for the lifetime of the window
+## P2: Fired GUI timers accumulated until the window closed
 
-[MainWindow._schedule_after](../tuney/ui/main_window.py#L169) parents each single-shot QTimer to the window. Firing removes the Python dictionary entry, but leaves the Qt child alive and connected. Only the cancellation path calls deleteLater(). Replay schedules one timer per delivered event, so looping can accumulate timers and retained callback arguments indefinitely. Dispose of each timer on firing as well as on cancellation. Verify that the live child timer count returns to baseline after deferred deletions run.
+Fixed. A single-shot timer now schedules its own deletion before invoking its
+callback. The cancellation path also schedules deletion.
+[GUI timer lifecycle](../tuney/ui/main_window.py).
 
-## P2: A cancelled export can leave the export UI busy indefinitely
+## P2: Cancelled exports could leave the window busy
 
-[ExportJob.cancel](../tuney/app/export_job.py#L82) calls terminate once. If the child stays alive, poll keeps returning false. The timeout and kill escalation exist only in close, which [ExportDialog](../tuney/ui/export_dialog.py#L36) connects to application shutdown. Normal cancellation can therefore leave the window's saving flag set and the partial output on disk until the application exits. Start a cancellation deadline and advance shutdown from the existing polling timer. Check with a worker that remains alive after terminate.
+Fixed. The normal GUI poll path now sends a kill if the worker survives the
+termination grace period. Polling reaps the worker and cleans up scratch files
+when it exits. Tests cover escalation without waiting in the poll call and
+preservation of a destination during cancellation.
+[Export cancellation](../tuney/app/export_job.py).
 
-## P2: Speech preparation can drop the latest request and duplicate active work
+## P2: Speech preparation dropped requests and could render them twice
 
-[PreparedSpeech.prepare](../tuney/audio/player.py#L30) replaces the requested value before checking whether a worker is running. If B arrives while A renders, B gets no worker and A's result is discarded. [Replay](../tuney/app/key_recorder.py#L154) treats a pending render like a cache miss and starts another thread. Repeated stop/start cycles can leave several renders producing audio and temporary files for obsolete replays. Give preparation and replay one bounded worker with a pending latest request. Verify that replacing A with B delivers B and that replaying B while it is pending starts no second render.
+Fixed. A single worker handles the latest pending preparation and any waiting
+replay. A replay waiting for the same request shares the render. The regression
+test queues a second request during the first render and verifies that replay
+receives it from the same worker. An active native render runs to completion.
+[Speech preparation](../tuney/audio/player.py).
 
-## P2: Stop can lose a race with sequencer startup
+## P2: Sequencer startup could undo a stop request
 
-[Runnable.start](../tuney/app/runnable.py#L27) returns after launching a thread. If the caller stops it before the worker enters run, run sets the running flag back to true and [Sequencer._run](../tuney/time/sequencer.py#L35) clears the stop event. The cancelled thread then waits through the timeline and submits callbacks. Replay's identity check suppresses stale UI updates, but does not stop the worker. Initialize cancellation state before dispatching the thread and check it on entry. Test with a barrier between thread creation and execution.
+Fixed. Startup initializes the running state and cancellation event before
+dispatching the thread. A deterministic test stops replay before the worker
+enters and checks that no events are delivered.
+[Runnable lifecycle](../tuney/app/runnable.py),
+[sequencer](../tuney/time/sequencer.py).
 
-## P2: Missing speech output silently becomes a successful export
+## P2: Missing speech could go unnoticed in a successful export
 
-[Speech rendering](../tuney/audio/speech.py#L94) skips a phrase if the engine creates no file or writes zero frames. If every phrase fails this way, render_speech returns None, the same result as an empty request. [The export worker](../tuney/app/export_job.py#L167) then renders the notes and reports success. Treat missing audio for a requested nonempty phrase as a rendering error and identify the phrase. Verify that the previous destination survives a failed export.
+Fixed. A missing or zero-frame speech file raises an error identifying the
+phrase. Export uses its existing failure path to preserve the destination, and
+the CLI reports the error through its normal error handler.
+Tests cover both forms of missing audio and preservation on worker failure.
+[Speech rendering](../tuney/audio/speech.py),
+[export publication](../tuney/app/export_job.py).
 
-## P3: Audio status history grows without a limit
+## P3: Audio status history grew without limit
 
-[AudioEngine.process_notifications](../tuney/audio/engine.py#L189) transfers callback status messages into [AudioDiagnostics.callback_statuses](../tuney/audio/diagnostics.py#L4). Repeated underflows append the same string throughout a long session. Draining the notification queue does not bound this list, and take_errors does not consume it. Keep a count and a bounded recent history if individual examples are needed.
+Fixed. Audio diagnostics count all callback status reports and retain the most
+recent 64 messages.
+[Audio diagnostics](../tuney/audio/diagnostics.py).
 
-## P3: CLI and GUI maintain duplicate recording metadata builders
+## P3: CLI and GUI duplicated recording metadata generation
 
-[AppPlayback.run_cli](../tuney/app/app_playback.py#L146) constructs a timestamped TOML comment callback inline. [AppPlayback.output_comment](../tuney/app/app_playback.py#L228) implements the same fields, serialization and timestamp behavior for other callers. A change to recorded metadata currently needs two edits. Create the CLI callback once via output_comment() at the existing start-time boundary.
+Fixed. CLI playback now uses the shared recording comment builder at the
+existing start-time boundary.
+[Recording metadata](../tuney/app/app_playback.py).
 
 ## Additional work beyond the prompt
 

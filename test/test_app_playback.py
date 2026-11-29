@@ -1,7 +1,7 @@
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from queue import Queue
-from threading import Event
+from threading import Event, Thread
 
 import mido
 import pytest
@@ -12,7 +12,7 @@ from tuney.app.app import App
 from tuney.app.input_queue import INPUT_EVENTS_PER_TICK, InputQueue
 from tuney.app.key_recorder import KeyRecorder, speech_phrases
 from tuney.audio.mixer import NotePress
-from tuney.audio.player import Player
+from tuney.audio.player import Player, PreparedSpeech
 from tuney.audio.speech import SpeechPhrase, SpeechRequest
 from tuney.keyboard.listener import KeyboardListener
 from tuney.midi import port
@@ -542,6 +542,56 @@ def test_replay_dispatches_playback_to_gui_and_ignores_stopped_events(
     assert played == [press]
 
 
+@pytest.mark.parametrize('loop_boundary', [False, True])
+def test_replay_releases_midi_notes_on_stop_or_loop(
+    monkeypatch: pytest.MonkeyPatch, loop_boundary: bool
+) -> None:
+    sent: list[mido.Message] = []
+
+    class Port:
+        send = sent.append
+
+    class FakeSequencer:
+        def __init__(
+            self, char_presses: list[CharPress], callback: Callable[..., object]
+        ) -> None:
+            self.press = char_presses[0]
+            self.callback = callback
+
+        def start(self) -> None:
+            self.callback(self.press)
+
+        def stop(self) -> None:
+            pass
+
+    app = App(
+        gui=True,
+        text=[CharPress('a')],
+        midi=Midi(output=MidiOut(enable=True, channel=3, note_offset=2)),
+    )
+    window = FakeApp()
+    window.is_replaying = True
+    window.history.loop_replay = loop_boundary
+    app.__dict__['main_window'] = window
+    monkeypatch.setattr(Player, 'stop_all', lambda *_: None)
+    monkeypatch.setattr('tuney.app.key_recorder.Sequencer', FakeSequencer)
+    app.midi.output.__dict__['port'] = Port()
+
+    app.on_replay()
+    _, _, deliver, args = window.after_calls.pop()
+    deliver(*args)
+    if loop_boundary:
+        app.key_recorder.finish_replay(app)
+    window.is_replaying = False
+    app.on_replay()
+    app.on_replay()
+
+    assert [(m.channel, m.note, m.velocity) for m in sent] == [
+        (2, 22, 64),
+        (2, 22, 0),
+    ]
+
+
 def test_shutdown_closes_remaining_resources_after_midi_failure(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -615,7 +665,7 @@ def test_replay_starts_speech(monkeypatch) -> None:
     class FakePlayer:
         def __init__(self) -> None:
             self.speech: list[tuple[list[SpeechPhrase], float, float, str | None]] = []
-            self.prepared_speech = self
+            self.prepared_speech = PreparedSpeech()
 
         @staticmethod
         def stop_all() -> None:
@@ -636,10 +686,6 @@ def test_replay_starts_speech(monkeypatch) -> None:
                 speed=speed,
                 voice=voice,
             )
-
-        @staticmethod
-        def take(_request: SpeechRequest) -> None:
-            return None
 
         @staticmethod
         def play_speech(_speech: object) -> None:
@@ -673,8 +719,13 @@ def test_replay_starts_speech(monkeypatch) -> None:
     app.__dict__['player'] = player
     monkeypatch.setattr('tuney.app.key_recorder.Sequencer', FakeSequencer)
     jobs = []
-    monkeypatch.setattr('tuney.app.key_recorder.start_thread', jobs.append)
-    monkeypatch.setattr('tuney.app.key_recorder.render_speech', lambda _: None)
+
+    def enqueue(target: Callable[[], None]) -> Thread:
+        jobs.append(target)
+        return Thread()
+
+    monkeypatch.setattr('tuney.audio.player.start_thread', enqueue)
+    monkeypatch.setattr('tuney.audio.player.render_speech', lambda _: None)
 
     app.key_recorder.on_replay(app)
 
@@ -685,6 +736,34 @@ def test_replay_starts_speech(monkeypatch) -> None:
     _, _, callback, args = main_window.after_calls.pop()
     callback(*args)
     assert FakeSequencer.started == 1
+
+
+def test_speech_preparation_serves_latest_request_with_one_worker(monkeypatch) -> None:
+    preparation = PreparedSpeech()
+    jobs = []
+    rendered = []
+    delivered = []
+    first = SpeechRequest(phrases=[], sample_rate=48_000, level=1, speed=1, voice='A')
+    latest = first.model_copy(update={'voice': 'B'})
+
+    def start(target: Callable[[], None]) -> Thread:
+        jobs.append(target)
+        return Thread()
+
+    def render(request: SpeechRequest) -> None:
+        rendered.append(request.voice)
+        if request == first:
+            preparation.prepare(latest)
+            preparation.prepare(latest, lambda sound, error: delivered.append(error))
+
+    monkeypatch.setattr('tuney.audio.player.start_thread', start)
+    monkeypatch.setattr('tuney.audio.player.render_speech', render)
+    preparation.prepare(first)
+    jobs.pop()()
+
+    assert rendered == ['A', 'B']
+    assert delivered == [None]
+    assert not jobs
 
 
 def test_speech_phrases_split_on_punctuation_and_align_to_note_starts() -> None:

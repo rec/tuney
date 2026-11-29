@@ -5,6 +5,7 @@ from multiprocessing import get_context
 from multiprocessing.connection import Connection
 from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
+from time import monotonic
 
 from pydantic import BaseModel
 
@@ -31,6 +32,8 @@ class ExportUpdate(BaseModel, frozen=True):
 
 class ExportJob:
     """The parent alone publishes output; a disposable process renders it."""
+
+    cancel_deadline: float | None = None
 
     def __init__(
         self, destination: Path, app: App, preset_names: list[str] | None = None
@@ -80,16 +83,22 @@ class ExportJob:
             sender.close()
 
     def cancel(self) -> None:
-        if not self.finished:
+        if not self.finished and not self.cancelled:
             self.cancelled = True
             if self.process.is_alive():
-                self.process.terminate()
+                self.cancel_deadline = monotonic() + EXPORT_CANCEL_TIMEOUT_SECONDS
+                try:
+                    self.process.terminate()
+                except ProcessLookupError:
+                    pass
 
     def poll(self) -> bool:
         if self.finished:
             return True
         self._read_updates()
         if self.process.is_alive():
+            if self.cancel_deadline is not None and monotonic() >= self.cancel_deadline:
+                self._kill_cancelled_worker()
             return False
         self.process.join()
         self._read_updates()
@@ -124,10 +133,8 @@ class ExportJob:
             self.process.join(EXPORT_CANCEL_TIMEOUT_SECONDS)
             timed_out = self.process.is_alive()
             if timed_out:
-                try:
-                    self.process.kill()
-                except ProcessLookupError:
-                    pass
+                if self.cancel_deadline is not None:
+                    self._kill_cancelled_worker()
                 self.process.join(EXPORT_KILL_TIMEOUT_SECONDS)
             if self.process.is_alive():
                 raise TimeoutError(
@@ -138,6 +145,13 @@ class ExportJob:
                 self.update = self.update.model_copy(
                     update={'error': 'Export worker was killed; export is incomplete'}
                 )
+
+    def _kill_cancelled_worker(self) -> None:
+        self.cancel_deadline = None
+        try:
+            self.process.kill()
+        except ProcessLookupError:
+            pass
 
     def _read_updates(self) -> None:
         while self.receiver.poll():

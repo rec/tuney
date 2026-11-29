@@ -1,14 +1,15 @@
 from __future__ import annotations
 
+from _thread import LockType
 from collections.abc import Callable
 from functools import cached_property, partial
 from pathlib import Path
-from threading import Thread
+from threading import Lock, Thread
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
 from ufor.number import NoteNumber
 
-from ..app.platform_info import instrument, trace
+from ..app.platform_info import instrument, report_error, trace
 from ..app.runnable import start_thread
 from ..scale.scale import Scale
 from ..scale.tuning import Tuning
@@ -26,25 +27,75 @@ class PreparedSpeech(BaseModel):
     request: SpeechRequest | None = None
     playback: SpeechPlayback | None = None
     worker: Thread | None = Field(default=None, exclude=True)
+    _lock: LockType = PrivateAttr(default_factory=Lock)
+    _pending: SpeechRequest | None = PrivateAttr(None)
+    _waiting_replay: (
+        tuple[SpeechRequest, Callable[[SpeechPlayback | None, str | None], None]] | None
+    ) = PrivateAttr(None)
 
-    def prepare(self, request: SpeechRequest) -> None:
-        self.request = request
-        self.playback = None
-        if self.worker is not None and self.worker.is_alive():
-            return
-
-        def render() -> None:
-            playback = render_speech(request)
-            if self.request is request:
-                self.playback = playback
-
-        self.worker = start_thread(render)
+    def prepare(
+        self,
+        request: SpeechRequest,
+        ready: Callable[[SpeechPlayback | None, str | None], None] | None = None,
+    ) -> None:
+        with self._lock:
+            if ready is None:
+                self._pending = request
+            else:
+                self._waiting_replay = (request, ready)
+            if self.worker is None:
+                self.worker = start_thread(self._render_pending)
 
     def take(self, request: SpeechRequest) -> SpeechPlayback | None:
-        if self.request != request:
-            return None
-        playback, self.playback = self.playback, None
-        return playback
+        with self._lock:
+            if self.request != request:
+                return None
+            playback, self.playback = self.playback, None
+            return playback
+
+    def _render_pending(self) -> None:
+        while True:
+            with self._lock:
+                if self._waiting_replay is not None:
+                    request = self._waiting_replay[0]
+                elif self._pending is not None:
+                    request = self._pending
+                else:
+                    self.worker = None
+                    return
+                if self._pending == request:
+                    self._pending = None
+            playback = self.take(request)
+            error = None
+            if playback is None:
+                try:
+                    playback = render_speech(request)
+                except (
+                    ArithmeticError,
+                    ImportError,
+                    MemoryError,
+                    OSError,
+                    RuntimeError,
+                    TypeError,
+                    ValueError,
+                ) as failure:
+                    error = str(failure)
+            with self._lock:
+                if self._pending == request:
+                    self._pending = None
+                ready = None
+                if (
+                    self._waiting_replay is not None
+                    and self._waiting_replay[0] == request
+                ):
+                    _, ready = self._waiting_replay
+                    self._waiting_replay = None
+                elif error is None:
+                    self.request, self.playback = request, playback
+            if ready is not None:
+                ready(playback, error)
+            elif error is not None:
+                report_error(f'Could not prepare speech: {error}')
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
 

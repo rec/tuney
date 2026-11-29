@@ -1115,6 +1115,26 @@ def test_speech_renderer_selects_voice(monkeypatch, tmp_path) -> None:
     assert ('voice', 'voice-2') in calls
 
 
+@pytest.mark.parametrize('output_missing', [True, False])
+def test_render_speech_reports_missing_phrase_audio(
+    monkeypatch, output_missing
+) -> None:
+    monkeypatch.setattr(
+        speech,
+        '_render_speech',
+        lambda *_: None if output_missing else SimpleNamespace(frames=0),
+    )
+    request = speech.SpeechRequest(
+        phrases=[speech.SpeechPhrase(text='Hello', start=0)],
+        sample_rate=48_000,
+        level=1,
+        speed=1,
+        voice=None,
+    )
+    with pytest.raises(RuntimeError, match="phrase 1: 'Hello'"):
+        speech.render_speech(request)
+
+
 def test_render_speech_aligns_phrases_without_stretching(monkeypatch) -> None:
     def render(
         text: str, _rate: int, path: Path, _voice: str | None

@@ -17,6 +17,10 @@ PHRASE_PUNCTUATION = '.:;!?'
 SPEECH_BLOCK_FRAMES = 8192
 
 
+class SpeechRenderError(RuntimeError):
+    pass
+
+
 class SpeechSegment(BaseModel, frozen=True):
     start: int
     data: np.ndarray
@@ -97,23 +101,26 @@ def render_speech(
         segments = []
         for index, phrase in enumerate(request.phrases):
             path = Path(temporary.name) / f'phrase-{index}.wav'
-            if speech_file := _render_speech(
+            speech_file = _render_speech(
                 phrase.text, BASE_SPEECH_RATE, path, request.voice
-            ):
-                if speech_file.frames == 0:
-                    continue
-                data = _resample_file(
-                    speech_file,
-                    Path(temporary.name) / f'phrase-{index}.npy',
-                    request.sample_rate,
-                    request.speed,
+            )
+            if speech_file is None or speech_file.frames == 0:
+                raise SpeechRenderError(
+                    f'Speech engine produced no audio for phrase {index + 1}: '
+                    f'{phrase.text[:80]!r}'
                 )
-                segments.append(
-                    SpeechSegment(
-                        start=round(phrase.start * request.sample_rate), data=data
-                    )
+            data = _resample_file(
+                speech_file,
+                Path(temporary.name) / f'phrase-{index}.npy',
+                request.sample_rate,
+                request.speed,
+            )
+            segments.append(
+                SpeechSegment(
+                    start=round(phrase.start * request.sample_rate), data=data
                 )
-                path.unlink()
+            )
+            path.unlink()
         if segments:
             playback = SpeechPlayback(
                 segments=sorted(segments, key=lambda s: s.start),

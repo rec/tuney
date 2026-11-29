@@ -17,10 +17,15 @@ class Recording:
         self.lock = Lock()
         self.stopping = Event()
         self.accepting = True
-        self.error: OSError | RuntimeError | ValueError | None = None
+        self._writer_error: OSError | RuntimeError | ValueError | None = None
+        self._overrun: RuntimeError | None = None
         self.error_reported = False
         self.worker = Thread(target=self._write, name='tuney-recording', daemon=True)
         self.worker.start()
+
+    @property
+    def error(self) -> OSError | RuntimeError | ValueError | None:
+        return self._writer_error or self._overrun
 
     def write(self, block: np.ndarray) -> None:
         with self.lock:
@@ -29,7 +34,7 @@ class Recording:
             try:
                 self.blocks.put_nowait(block.copy())
             except Full:
-                self.error = RuntimeError(
+                self._overrun = RuntimeError(
                     'Recording stopped: disk writer cannot keep up'
                 )
 
@@ -41,14 +46,14 @@ class Recording:
         self.stopping.set()
         self.worker.join(RECORDING_CLOSE_TIMEOUT_SECONDS)
         if self.worker.is_alive():
-            self.error = TimeoutError(
+            self._writer_error = TimeoutError(
                 'Recording writer did not stop within '
                 f'{RECORDING_CLOSE_TIMEOUT_SECONDS:g} seconds; '
                 'recording may be incomplete'
             )
-            raise self.error
-        if self.error is not None:
-            raise self.error
+            raise self._writer_error
+        if (error := self.error) is not None:
+            raise error
 
     def _write(self) -> None:
         try:
@@ -59,14 +64,14 @@ class Recording:
                     if self.stopping.is_set():
                         break
                     continue
-                if self.error is None:
+                if self._writer_error is None:
                     try:
                         self.writer.write(block)
                     except (OSError, RuntimeError, ValueError) as error:
-                        self.error = error
+                        self._writer_error = error
         finally:
             try:
                 self.writer.close()
             except (OSError, RuntimeError, ValueError) as error:
-                if self.error is None:
-                    self.error = error
+                if self._writer_error is None:
+                    self._writer_error = error

@@ -23,9 +23,16 @@ def start_thread(target: Callable[[], object], daemon: bool = True) -> Thread:
 
 class Runnable(ABC):
     def run(self) -> None:
+        self._begin()
+        self._run_started()
+
+    def _begin(self) -> None:
         self._running = True
+
+    def _run_started(self) -> None:
         try:
-            self._run()
+            if self._running:
+                self._run()
         finally:
             self.stop()
 
@@ -37,7 +44,8 @@ class Runnable(ABC):
         return self._running
 
     def start(self) -> Thread:
-        return start_thread(self.run)
+        self._begin()
+        return start_thread(self._run_started)
 
     def stop(self) -> None:
         self._running = False
@@ -46,8 +54,7 @@ class Runnable(ABC):
 
 
 class Loop(Runnable):
-    def run(self) -> None:
-        self._running = True
+    def _run_started(self) -> None:
         try:
             while self._running:
                 self._run()

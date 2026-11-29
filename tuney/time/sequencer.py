@@ -30,13 +30,17 @@ class Sequencer(BaseModel, Runnable, frozen=True):
     stop_event: Event = Field(default_factory=Event, exclude=True)
 
     @override
+    def _begin(self) -> None:
+        self.stop_event.clear()
+        super()._begin()
+
+    @override
     def _run(self) -> None:
         try:
-            self.stop_event.clear()
             start: Seconds = time.monotonic()
             for cp in self.char_presses:
                 while True:
-                    if not self._running:
+                    if self.stop_event.is_set():
                         return
                     elapsed_ms = to_ms(time.monotonic() - start)
                     if (next_time := max(0, cp.time - elapsed_ms)) <= 0:

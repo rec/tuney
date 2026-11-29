@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import mido
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
 from reccy.configuration.units import Milliseconds, Seconds
 
@@ -9,13 +10,11 @@ from ..audio.speech import (
     PHRASE_PUNCTUATION,
     SpeechPhrase,
     SpeechPlayback,
-    render_speech,
 )
 from ..time.char_press import CharPress
 from ..time.sequencer import Sequencer
 from ..time.units import to_ms
 from .platform_info import instrument, report_error
-from .runnable import start_thread
 
 if TYPE_CHECKING:
     from .app import App
@@ -27,6 +26,9 @@ class KeyRecorder(BaseModel):
     _scanned_presses: list[CharPress] | None = PrivateAttr(None)
     _scanned_count: int = PrivateAttr(0)
     _held_notes: dict[str, bool] = PrivateAttr(default_factory=dict)
+    _replay_midi: dict[tuple[int, int, int], tuple[mido.OutputPort, mido.Message]] = (
+        PrivateAttr(default_factory=dict)
+    )
 
     sequencer: Sequencer | None = Field(default=None, exclude=True)
     speech: SpeechPlayback | None = Field(default=None, exclude=True)
@@ -102,6 +104,7 @@ class KeyRecorder(BaseModel):
         if sequencer:
             instrument('key recorder stop old sequencer')
             sequencer.stop()
+        self._release_replay_midi()
         state.player.stop_all()
         self.speech = None
 
@@ -135,7 +138,21 @@ class KeyRecorder(BaseModel):
                             state.main_window.ui.set_play_cursor(
                                 len(self.replay_text),
                             )
-                    state.play_char(char_press)
+                    if sent := state.play_char(char_press):
+                        port, message = sent
+                        key = (id(port), message.channel, message.note)
+                        if message.type == 'note_on' and message.velocity > 0:
+                            self._replay_midi[key] = (
+                                port,
+                                mido.Message(
+                                    'note_on',
+                                    channel=message.channel,
+                                    note=message.note,
+                                    velocity=0,
+                                ),
+                            )
+                        else:
+                            self._replay_midi.pop(key, None)
                 else:
                     self.finish_replay(state)
 
@@ -159,42 +176,26 @@ class KeyRecorder(BaseModel):
                     state.speech_speed,
                     state.speech_voice,
                 )
-                if speech := state.player.prepared_speech.take(request):
-                    self.speech = speech
-                    state.player.play_speech(speech)
+
+                def ready(speech: SpeechPlayback | None, error: str | None) -> None:
+                    if (
+                        self.sequencer is not sequencer
+                        or not state.main_window.is_replaying
+                    ):
+                        return
+                    if error is not None:
+                        report_error(f'Could not prepare speech: {error}')
+                        state.stop_replaying()
+                        return
+                    if speech is not None:
+                        self.speech = speech
+                        state.player.play_speech(speech)
                     start_replay()
-                else:
 
-                    def ready(speech: SpeechPlayback | None, error: str | None) -> None:
-                        if (
-                            self.sequencer is not sequencer
-                            or not state.main_window.is_replaying
-                        ):
-                            return
-                        if error is not None:
-                            report_error(f'Could not prepare speech: {error}')
-                            state.stop_replaying()
-                            return
-                        if speech is not None:
-                            self.speech = speech
-                            state.player.play_speech(speech)
-                        start_replay()
+                def dispatch(speech: SpeechPlayback | None, error: str | None) -> None:
+                    state.main_window.after(0, ready, speech, error)
 
-                    def prepare() -> None:
-                        try:
-                            speech = render_speech(request)
-                        except (
-                            ImportError,
-                            OSError,
-                            RuntimeError,
-                            ValueError,
-                            MemoryError,
-                        ) as error:
-                            state.main_window.after(0, ready, None, str(error))
-                        else:
-                            state.main_window.after(0, ready, speech, None)
-
-                    start_thread(prepare)
+                state.player.prepared_speech.prepare(request, dispatch)
             else:
                 start_replay()
         else:
@@ -207,6 +208,7 @@ class KeyRecorder(BaseModel):
         instrument('key recorder finish replay')
         if not state.main_window.is_replaying:
             return
+        self._release_replay_midi()
         if (
             self.speech is not None
             and not self.speech.complete
@@ -235,6 +237,14 @@ class KeyRecorder(BaseModel):
             return
         state.player.stop_all()
         state.stop_replaying()
+
+    def _release_replay_midi(self) -> None:
+        while self._replay_midi:
+            _, (port, release) = self._replay_midi.popitem()
+            try:
+                port.send(release)
+            except (OSError, RuntimeError, SystemError, ValueError) as error:
+                report_error(f'Could not release replay MIDI note: {error}')
 
     def clear(self) -> None:
         instrument('key recorder clear')

@@ -178,6 +178,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         def fire() -> None:
             self._after_timers.pop(after_id, None)
+            timer.deleteLater()
             callback(*args)
 
         timer.timeout.connect(fire)

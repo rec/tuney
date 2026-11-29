@@ -176,22 +176,27 @@ class MidiOut(MidiBase):
 
     def send_note(
         self, note_number: int, is_press: bool, use_note_offs: bool = False
-    ) -> None:
-        if self.enable and self.port:
+    ) -> tuple[mido.OutputPort, mido.Message] | None:
+        if self.enable and (port := self.port):
             t = 'note_on' if is_press or not use_note_offs else 'note_off'
             velocity = max(0, min(127, is_press * self.velocity))
             note = self.midi_note(note_number)
-            self.send_message(t, note=note, velocity=velocity)
+            message = self.message(t, note=note, velocity=velocity)
+            if self._send(message):
+                return port, message
+        return None
 
-    def _send(self, message: mido.Message) -> None:
+    def _send(self, message: mido.Message) -> bool:
         if (port := self.port) is None:
-            return
+            return False
         try:
             port.send(message)
+            return True
         except (OSError, RuntimeError, SystemError) as error:
             self.enable = False
             report_error(f'Could not send to MIDI output {self.name}: {error}')
             self.close()
+            return False
 
 
 class Midi(BaseModel):

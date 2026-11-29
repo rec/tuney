@@ -169,3 +169,32 @@ def test_close_bounds_stalled_export_worker(
         assert not job.finished
     assert job.cancelled
     assert calls[:4] == ['terminate', ('join', 0.01), 'kill', ('join', 0.02)]
+
+
+def test_poll_escalates_cancel_without_waiting(monkeypatch) -> None:
+    calls = []
+    clock = [0.0]
+
+    class Process:
+        def is_alive(self) -> bool:
+            return True
+
+        def terminate(self) -> None:
+            calls.append('terminate')
+
+        def kill(self) -> None:
+            calls.append('kill')
+
+    job = ExportJob.__new__(ExportJob)
+    job.finished = job.cancelled = False
+    job.process = Process()
+    monkeypatch.setattr(ExportJob, '_read_updates', lambda _: None)
+    monkeypatch.setattr('tuney.app.export_job.monotonic', lambda: clock[0])
+    monkeypatch.setattr('tuney.app.export_job.EXPORT_CANCEL_TIMEOUT_SECONDS', 1)
+    job.cancel()
+    assert not job.poll()
+    assert calls == ['terminate']
+    clock[0] = 1
+    assert not job.poll()
+    assert not job.poll()
+    assert calls == ['terminate', 'kill']

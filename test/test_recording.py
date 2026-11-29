@@ -72,6 +72,7 @@ def test_recording_overload_reports_failure_without_blocking(tmp_path: Path) -> 
     with pytest.raises(RuntimeError, match='cannot keep up'):
         recording.close()
     assert recording.writer.file.closed
+    assert soundfile.info(tmp_path / 'overload.wav').frames == 96_000
     engine = AudioEngine(mixer=Mixer(voice_maker=lambda _: Voice()), recorder=recording)
     engine.process_notifications()
     assert engine.diagnostics.take_errors() == [

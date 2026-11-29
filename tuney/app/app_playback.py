@@ -6,6 +6,7 @@ from contextlib import nullcontext
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, cast
 
+import mido
 import tomlkit
 from reccy.runtime.files import atomic_output
 
@@ -93,7 +94,8 @@ class AppPlayback(AppState):
             self.main_window.after_cancel(self.key_recorder.backspace_repeat_after_id)
             self.key_recorder.backspace_repeat_after_id = None
 
-    def play_char(self, c: CharPress) -> None:
+    def play_char(self, c: CharPress) -> tuple[mido.OutputPort, mido.Message] | None:
+        sent = None
         if (note := self.mapper(c.char)) is not None:
             trace('play char', char=c.char, is_press=c.is_press, note=note)
             if not (
@@ -101,9 +103,10 @@ class AppPlayback(AppState):
                 and self.midi.output.mute_audio_when_midi_enabled
             ):
                 self.play_note(note, c.is_press)
-            self.midi.output.send_note(note, c.is_press)
+            sent = self.midi.output.send_note(note, c.is_press)
         if self.gui:
             self.main_window.on_char(c)
+        return sent
 
     def play_note(self, note: int, is_press: bool) -> None:
         trace('play note', is_press=is_press, note=note)
@@ -152,17 +155,7 @@ class AppPlayback(AppState):
         if self.silent and not self.output and not self.midi.output.enable:
             exit_with_message('CLI mode requires sound')
 
-        start_time = datetime.now(timezone.utc)
-
-        def comment() -> str:
-            return tomlkit.dumps(
-                {
-                    'original_text': self.display_text,
-                    'recording_start_time': start_time.isoformat(),
-                    'recording_finish_time': datetime.now(timezone.utc).isoformat(),
-                    'settings': tomlkit.dumps(serialize(self.dump_data())),
-                }
-            )
+        comment = self.output_comment()
 
         midi_file_output = self.output is not None and is_midi_file(self.output)
         completed = False
