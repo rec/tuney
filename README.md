@@ -1,4 +1,4 @@
-# Tuney: text to music
+# 🎶 `tuney`: Turn text into music 🎶
 
 Tuney is a desktop instrument and command-line program that maps text and live
 typing to musical notes. It is intended for musicians and poets who want direct
