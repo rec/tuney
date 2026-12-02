@@ -33,12 +33,12 @@ dev = [
     "coverage>=7.13.2",
     "expecttest>=0.3.0",
     "impall>=1.7.0",
-    "pytest>=9.0.2",
+    "pytest>=9.2.0",
     "pytest-regressions>=2.11.0",
     "pytest-xdist>=3.8.0",
     "pyupgrade>=3.21.2",
-    "ruff>=0.14.10",
-    "ty>=0.0.8",
+    "ruff>=0.17.6",
+    "ty>=1.0.0",
 ]
 
 [tool.uv]
