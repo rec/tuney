@@ -3,6 +3,7 @@ from __future__ import annotations
 import tempfile
 import uuid
 from collections.abc import Callable
+from errno import EXDEV
 from pathlib import Path
 from shutil import copyfile
 
@@ -60,7 +61,7 @@ class AudioRecorder(BaseModel):
         path = self.path or Path(tempfile.gettempdir()) / f'tuney-{uuid.uuid4()}.wav'
         comment = comment_factory() if is_new else self.comment
         if is_new:
-            path.touch()
+            path.touch(mode=0o600, exist_ok=False)
         started = False
         try:
             player.start_recording(path, comment, append=not is_new)
@@ -86,9 +87,15 @@ class AudioRecorder(BaseModel):
         self._finish_close()
         if self.path is None:
             return
-        with atomic_output(path) as output:
-            copyfile(self.path, output)
-        self.path.unlink()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            self.path.replace(path)
+        except OSError as error:
+            if error.errno != EXDEV:
+                raise
+            with atomic_output(path) as output:
+                copyfile(self.path, output)
+            self.path.unlink()
         self._forget()
 
     def clear(self) -> None:

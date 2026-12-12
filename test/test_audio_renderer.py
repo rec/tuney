@@ -509,6 +509,7 @@ def test_player_recording_uses_integer_stream_sample_rate(
 
 def test_callback_failure_is_recorded() -> None:
     engine = AudioEngine(mixer=_FailingMixer(voice_maker=_voice_maker))
+    engine.submit(NotePress(0))
 
     with pytest.raises(CallbackAbort):
         engine.callback(np.zeros((4, 1)), 4, 0.0, None)
@@ -524,6 +525,7 @@ def test_unexpected_callback_failure_releases_waiter(error: Exception) -> None:
             raise error
 
     engine = AudioEngine(mixer=FailingMixer(voice_maker=_voice_maker))
+    engine.submit(NotePress(0))
 
     with pytest.raises(type(error), match=str(error)):
         engine.callback(np.zeros((4, 1)), 4, 0.0, None)
@@ -1196,7 +1198,7 @@ def test_speech_uses_one_mapping_and_cleans_up_on_disk_shortage(
 
     monkeypatch.setattr(speech, '_render_speech', render)
     request = SpeechRequest(
-        phrases=[SpeechPhrase(text='a', start=i) for i in range(32)],
+        phrases=[SpeechPhrase(text=str(i), start=i) for i in range(32)],
         sample_rate=SAMPLE_RATE,
         level=1,
         speed=1,

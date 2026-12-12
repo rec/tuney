@@ -26,6 +26,14 @@ def test_tuney_dump_data_uses_recorded_char_presses():
     ]
 
 
+def test_snapshot_uses_live_events_instead_of_initial_text() -> None:
+    app = App(text=[CharPress('a')])
+    app.__dict__['char_presses'] = [CharPress('b', time=125)]
+    assert app.dump_data()['text'] == [{'char': 'b', 'is_press': True, 'time': 125}]
+    assert App(text=[]).dump_data()['text'] == []
+    assert App(text='').dump_data()['text'] == ''
+
+
 def test_tuney_player_serializes_no_configuration() -> None:
     assert 'player' not in Tuney().model_dump()
 

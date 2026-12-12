@@ -315,23 +315,11 @@ class AudioEngine(BaseModel):
             if status:
                 self.notifications.put((False, str(status)))
             self._drain_commands()
-            mixed = self.mixer.render(frame_size, float, out.shape[1])
-            if self.speech is not None:
-                mixed += self.speech.render(frame_size, float, out.shape[1])
-                if self.speech.complete:
-                    self.speech = None
-            mixed *= self.master_gain
-            if (recorder := self.recorder) is not None:
-                recorder.write(mixed)
-            if out.dtype.kind in 'iu':
-                limits = np.iinfo(out.dtype)
-                midpoint = 1 << (limits.bits - 1)
-                mixed *= midpoint
-                np.rint(mixed, out=mixed)
-                if out.dtype.kind == 'u':
-                    mixed += midpoint
-                np.clip(mixed, limits.min, limits.max, out=mixed)
-            out[:] = mixed
+            if not self.mixer.voices and self.speech is None and self.recorder is None:
+                self.mixer.frame_count += frame_size
+                out.fill(128 if out.dtype == np.uint8 else 0)
+            else:
+                self._render_block(out, frame_size)
             self.last_callback_at = monotonic()
             if self.stop_when_silent and not self.mixer.voices and self.speech is None:
                 self.playback_complete.set()
@@ -347,6 +335,26 @@ class AudioEngine(BaseModel):
                 self.playback_complete.set()
                 if not reported and (error := sys.exception()) is not None:
                     self.notifications.put((True, f'{type(error).__name__}: {error}'))
+
+    def _render_block(self, out: np.ndarray, frame_size: int) -> None:
+        mixed = self.mixer.render(frame_size, float, out.shape[1])
+        if self.speech is not None:
+            mixed += self.speech.render(frame_size, float, out.shape[1])
+            if self.speech.complete:
+                self.speech = None
+        if self.master_gain != 1:
+            mixed *= self.master_gain
+        if (recorder := self.recorder) is not None:
+            recorder.write(mixed)
+        if out.dtype.kind in 'iu':
+            limits = np.iinfo(out.dtype)
+            midpoint = 1 << (limits.bits - 1)
+            mixed *= midpoint
+            np.rint(mixed, out=mixed)
+            if out.dtype.kind == 'u':
+                mixed += midpoint
+            np.clip(mixed, limits.min, limits.max, out=mixed)
+        out[:] = mixed
 
     def _discard_commands(self) -> None:
         for command in self.commands:

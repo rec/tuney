@@ -83,10 +83,13 @@ class Mixer(BaseModel):
         channels: int | None = None,
     ) -> np.ndarray:
         channel_count = self.channels if channels is None else channels
+        if not self.voices:
+            self.frame_count += frame_size
+            return np.zeros((frame_size, channel_count), dtype=dtype)
         mixed = np.zeros((frame_size, channel_count))
         for note_number, voice in tuple(self.voices.items()):
             rendered = voice.render(frame_size)
-            if rendered.shape[1] == channel_count:
+            if rendered.shape[1] in (1, channel_count):
                 mixed += rendered
             else:
                 inputs = rendered.shape[1]

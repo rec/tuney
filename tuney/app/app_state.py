@@ -196,11 +196,21 @@ class AppState(AppRuntime):
             listener.stop()
 
     def dump_data(self) -> dict[str, object]:
-        data = units.authored_dump(self)
+        # The live sequence can differ from the original text. Dump it only once.
+        source = (
+            self.model_copy(update={'text': []})
+            if isinstance(self.text, list)
+            else self
+        )
+        data = units.authored_dump(source)
         mapper = data.pop('mapper')
         data = {'mapper': mapper, **data}
         if self.char_presses or self.text or self.text_file or self.text_args:
-            data['text'] = [units.authored_dump(c) for c in self.char_presses]
+            # Plain timestamps have no authored unit spelling to recover.
+            data['text'] = [
+                c.model_dump() if type(c.time) is float else units.authored_dump(c)
+                for c in self.char_presses
+            ]
         return data
 
     def send_midi_tuning_dump(self) -> None:

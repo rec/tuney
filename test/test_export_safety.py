@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from errno import EXDEV
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -102,6 +103,31 @@ def test_failed_replace_preserves_destination(
     assert list(tmp_path.iterdir()) == [destination]
 
 
+@pytest.mark.parametrize('cross_device', [False, True])
+def test_recording_save_only_copies_across_filesystems(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, cross_device: bool
+) -> None:
+    source = tmp_path / 'take.wav'
+    soundfile.write(source, np.ones(48_000), 48_000)
+    original = source.read_bytes()
+    inode = source.stat().st_ino
+    destination = tmp_path / 'folder' / 'saved.wav'
+    replace = Path.replace
+
+    def move(path: Path, target: Path) -> Path:
+        if cross_device and path == source:
+            raise OSError(EXDEV, 'different volume')
+        return replace(path, target)
+
+    monkeypatch.setattr(Path, 'replace', move)
+    recorder = AudioRecorder(path=source)
+    recorder.save(destination)
+    assert recorder.path is None and not source.exists()
+    assert destination.read_bytes() == original
+    if not cross_device:
+        assert destination.stat().st_ino == inode
+
+
 def test_failed_recording_save_preserves_recording_and_destination(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -112,6 +138,11 @@ def test_failed_recording_save_preserves_recording_and_destination(
     original = destination.read_bytes()
     recording = source.read_bytes()
     recorder = AudioRecorder(path=source)
+
+    def different_volume(path: Path, target: Path) -> Path:
+        raise OSError(EXDEV, 'different volume')
+
+    monkeypatch.setattr(Path, 'replace', different_volume)
 
     def fail(source: Path, output: Path) -> None:
         soundfile.write(output, np.ones(48_000), 48_000)

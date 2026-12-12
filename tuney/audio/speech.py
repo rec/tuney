@@ -66,14 +66,16 @@ class SpeechPlayback(BaseModel):
             start = max(self.position, segment.start)
             finish = min(end, segment.end)
             data = segment.data[start - segment.start : finish - segment.start]
-            if data.shape[1] != channels:
-                data = np.repeat(data.mean(axis=1)[:, np.newaxis], channels, axis=1)
+            if data.shape[1] not in (1, channels):
+                data = data.mean(axis=1, keepdims=True)
             out[start - self.position : finish - self.position] += data
             if segment.end > end:
                 remaining.append(index)
         self.active_segments = remaining
         self.position = end
-        return (out * self.level).astype(dtype, copy=False)
+        if self.level != 1:
+            out *= self.level
+        return out.astype(dtype, copy=False)
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
@@ -96,12 +98,14 @@ def render_speech(
 ) -> SpeechPlayback | None:
     if not request.phrases:
         return None
-    offsets: list[tuple[int, int, int, int]] = []
+    offsets: dict[str, tuple[int, int, int]] = {}
     with (
         TemporaryDirectory(prefix='tuney-speech-') as directory,
         TemporaryFile() as output,
     ):
         for index, phrase in enumerate(request.phrases):
+            if phrase.text in offsets:
+                continue
             path = Path(directory) / f'phrase-{index}.wav'
             speech_file = _render_speech(
                 phrase.text, BASE_SPEECH_RATE, path, request.voice
@@ -111,16 +115,17 @@ def render_speech(
                     f'Speech engine produced no audio for phrase {index + 1}: '
                     f'{phrase.text[:80]!r}'
                 )
-            start = round(phrase.start * request.sample_rate)
             offset = output.tell()
             _resample_file(speech_file, output, request.sample_rate, request.speed)
-            offsets.append((start, offset, output.tell(), speech_file.channels))
+            offsets[phrase.text] = offset, output.tell(), speech_file.channels
             path.unlink()
         # Map only after every write succeeds. Segment views own the one mapping.
         output.flush()
         data = np.memmap(output, mode='r', dtype=np.uint8)
     segments = []
-    for start, offset, end, channels in sorted(offsets):
+    for phrase in sorted(request.phrases, key=lambda p: p.start):
+        start = round(phrase.start * request.sample_rate)
+        offset, end, channels = offsets[phrase.text]
         samples = data[offset:end].view(np.float64).reshape(-1, channels)
         segments.append(SpeechSegment(start=start, data=samples))
     return SpeechPlayback(segments=segments, level=request.level)
@@ -201,6 +206,10 @@ def _resample_file(
         1, min(SPEECH_BLOCK_FRAMES, round(SPEECH_BLOCK_FRAMES / max(1, source_step)))
     )
     with soundfile.SoundFile(speech_file.path) as source:
+        if frames == speech_file.frames:
+            for samples in source.blocks(blocksize=SPEECH_BLOCK_FRAMES, always_2d=True):
+                output.write(memoryview(samples).cast('B'))
+            return
         for start in range(0, frames, block_size):
             end = min(frames, start + block_size)
             positions = np.arange(start, end) * source_step
@@ -214,4 +223,4 @@ def _resample_file(
                 block[:, channel] = np.interp(
                     positions, source_positions, samples[:, channel]
                 )
-            output.write(block.tobytes())
+            output.write(memoryview(block).cast('B'))
