@@ -1,4 +1,6 @@
 
+
+
 <!doctype html>
 <html lang="en" class="no-js">
   <head>
@@ -10,32 +12,34 @@
       
       
       
-        <link rel="canonical" href="https://rec.github.io/tuney/maintaining-tuney/">
+        <link rel="canonical" href="https://rec.github.io/tuney/recording/">
       
       
       
-        <link rel="prev" href="../handover/">
+      
+        <link rel="prev" href="../midi/">
       
       
-        <link rel="next" href="../using-tuney/">
+        <link rel="next" href="../settings/">
       
       
         
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="zensical-0.0.73">
+      <meta name="generator" content="zensical-0.1.5">
     
     
       
-        <title>Maintaining Tuney - tuney</title>
+        <title>Record a live performance - tuney</title>
       
     
     
       
         
       
-      <link rel="stylesheet" href="../assets/stylesheets/modern/main.4ab2de0c.min.css">
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.5cb9f1ba.min.css">
+      
       
       
 
@@ -106,7 +110,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Maintaining Tuney
+              Record a live performance
             
           </span>
         </div>
@@ -185,7 +189,7 @@
   <span class="md-ellipsis">
     
   
-  tuney
+  Tuney
 
     
   </span>
@@ -204,14 +208,40 @@
   
   
     <li class="md-nav__item">
-      <a href="../handover/" class="md-nav__link">
+      <a href="../export/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Handover
+  Export a passage
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../midi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Connect a MIDI instrument
 
     
   </span>
@@ -239,23 +269,6 @@
         
       
       
-        <label class="md-nav__link md-nav__link--active" for="__toc">
-          
-  
-  
-  <span class="md-ellipsis">
-    
-  
-  Maintaining Tuney
-
-    
-  </span>
-  
-  
-
-          <span class="md-nav__icon md-icon"></span>
-        </label>
-      
       <a href="././" class="md-nav__link md-nav__link--active">
         
   
@@ -263,7 +276,7 @@
   <span class="md-ellipsis">
     
   
-  Maintaining Tuney
+  Record a live performance
 
     
   </span>
@@ -272,70 +285,58 @@
 
       </a>
       
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../settings/" class="md-nav__link">
         
-
-
-<nav class="md-nav md-nav--secondary" aria-label="On this page">
   
   
-  
+  <span class="md-ellipsis">
     
   
+  Save and reuse settings
+
+    
+  </span>
   
-    <label class="md-nav__title" for="__toc">
-      <span class="md-nav__icon md-icon"></span>
-      On this page
-    </label>
-    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#architecture" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Architecture
-      </span>
-    </span>
-  </a>
   
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#runtime-boundaries" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Runtime boundaries
-      </span>
-    </span>
-  </a>
+
+      </a>
+    </li>
   
-</li>
+
+    
       
-        <li class="md-nav__item">
-  <a href="#persistence-and-units" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Persistence and units
-      </span>
-    </span>
-  </a>
+      
   
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#change-and-release-checks" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Change and release checks
-      </span>
-    </span>
-  </a>
   
-</li>
-      
-    </ul>
   
-</nav>
-      
+  
+    <li class="md-nav__item">
+      <a href="../tuning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Change the tuning
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -354,7 +355,7 @@
   <span class="md-ellipsis">
     
   
-  Using Tuney
+  Install Tuney
 
     
   </span>
@@ -385,10 +386,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
         
           
-          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
             
   
   
@@ -406,8 +407,8 @@
           </label>
         
         
-          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_5">
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_8">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -459,7 +460,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_1" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -480,15 +481,15 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5_1" id="__nav_5_1_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_8_1" id="__nav_8_1_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
         
-          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_1_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_5_1">
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_1_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_8_1">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -573,7 +574,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_3" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_1_3" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -594,15 +595,15 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5_1_3" id="__nav_5_1_3_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_8_1_3" id="__nav_8_1_3_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_3_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_5_1_3">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_8_1_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_8_1_3">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -1022,7 +1023,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_4" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_1_4" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -1043,15 +1044,15 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5_1_4" id="__nav_5_1_4_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_8_1_4" id="__nav_8_1_4_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_4_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_5_1_4">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_8_1_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_8_1_4">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -1482,7 +1483,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_5" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_1_5" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -1503,15 +1504,15 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5_1_5" id="__nav_5_1_5_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_8_1_5" id="__nav_8_1_5_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_5_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_5_1_5">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_8_1_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_8_1_5">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -1718,7 +1719,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_6" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_1_6" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -1739,15 +1740,15 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5_1_6" id="__nav_5_1_6_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_8_1_6" id="__nav_8_1_6_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_6_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_5_1_6">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_8_1_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_8_1_6">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -1846,7 +1847,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_7" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_1_7" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -1867,15 +1868,15 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5_1_7" id="__nav_5_1_7_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_8_1_7" id="__nav_8_1_7_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_7_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_5_1_7">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_8_1_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_8_1_7">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -1984,7 +1985,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_8" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_1_8" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -2005,15 +2006,15 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5_1_8" id="__nav_5_1_8_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_8_1_8" id="__nav_8_1_8_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_8_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_5_1_8">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_8_1_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_8_1_8">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -2247,7 +2248,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_1_9" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -2268,15 +2269,15 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5_1_9" id="__nav_5_1_9_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_8_1_9" id="__nav_8_1_9_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_9_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_5_1_9">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_8_1_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_8_1_9">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -2385,7 +2386,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_10" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_1_10" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -2406,15 +2407,15 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5_1_10" id="__nav_5_1_10_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_8_1_10" id="__nav_8_1_10_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_10_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_5_1_10">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_8_1_10_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_8_1_10">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -2652,7 +2653,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_11" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_1_11" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -2673,15 +2674,15 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5_1_11" id="__nav_5_1_11_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_8_1_11" id="__nav_8_1_11_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_11_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_5_1_11">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_8_1_11_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_8_1_11">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -2888,7 +2889,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_12" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_1_12" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -2909,15 +2910,15 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_5_1_12" id="__nav_5_1_12_label" tabindex="0">
+              <label class="md-nav__link " for="__nav_8_1_12" id="__nav_8_1_12_label" tabindex="0">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
         
-          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_12_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_5_1_12">
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_8_1_12_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_8_1_12">
               <span class="md-nav__icon md-icon"></span>
               
   
@@ -3754,11 +3755,6 @@
                       
                     
                     
-                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
-                      <div class="md-sidebar-button__wrapper">
-                        <label class="md-sidebar-button" for="__toc"></label>
-                      </div>
-                    
                   
                   <div class="md-sidebar__inner">
                     
@@ -3770,58 +3766,6 @@
   
     
   
-  
-    <label class="md-nav__title" for="__toc">
-      <span class="md-nav__icon md-icon"></span>
-      On this page
-    </label>
-    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#architecture" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Architecture
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#runtime-boundaries" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Runtime boundaries
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#persistence-and-units" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Persistence and units
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#change-and-release-checks" class="md-nav__link">
-    <span class="md-ellipsis">
-      <span class="md-typeset">
-        Change and release checks
-      </span>
-    </span>
-  </a>
-  
-</li>
-      
-    </ul>
   
 </nav>
                   </div>
@@ -3838,177 +3782,21 @@
                   
 
 
-<h1 id="maintaining-tuney">Maintaining Tuney<a class="headerlink" href="#maintaining-tuney" title="Permanent link">&para;</a></h1>
-<p>This guide describes the boundaries that keep the desktop instrument and the
-command-line renderer consistent.</p>
-<h2 id="architecture">Architecture<a class="headerlink" href="#architecture" title="Permanent link">&para;</a></h2>
-<p><code>tuney.app.main:main</code> is the installed entry point. It parses an <code>App</code>, overlays
-a preset or TOML/JSON configuration when requested, then starts GUI or CLI mode.
-<code>--list-midi</code> is handled before normal application startup.</p>
-<p>The mutable Pydantic application model is shared by every interface:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>App -&gt; AppPlayback -&gt; AppState -&gt; AppRuntime -&gt; Tuney -&gt; BaseModel
+<h1 id="record-a-live-performance">Record a live performance<a class="headerlink" href="#record-a-live-performance" title="Permanent link">&para;</a></h1>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>tuney<span class="w"> </span>--gui
 </span></code></pre></div>
-<p><code>Tuney</code> holds user-visible configuration. <code>AppRuntime</code> owns cached runtime
-collaborators. <code>AppState</code> validates edits, replaces configuration, persists
-state, randomizes settings, and invalidates caches. <code>AppPlayback</code> converts
-character events to audio and MIDI and implements offline rendering. <code>App</code>
-owns the application lifecycle.</p>
-<p>The GUI must update this one model through validation. Do not create a parallel
-UI configuration model or freeze <code>App</code> or <code>Tuney</code>: GUI edits deliberately copy
-validated values into the live mutable object.</p>
-<table>
-<thead>
-<tr>
-<th>Area</th>
-<th>Main package</th>
-<th>Responsibility</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Application</td>
-<td><code>tuney/app/</code></td>
-<td>Lifecycle, state, playback, platform integration</td>
-</tr>
-<tr>
-<td>Configuration</td>
-<td><code>tuney/config/</code></td>
-<td>Pydantic models, CLI metadata, serialization</td>
-</tr>
-<tr>
-<td>Music</td>
-<td><code>tuney/mapper/</code>, <code>tuney/scale/</code></td>
-<td>Character mapping, scales, tunings, Scala data</td>
-</tr>
-<tr>
-<td>Time</td>
-<td><code>tuney/time/</code></td>
-<td>Character presses, recording, sequencing</td>
-</tr>
-<tr>
-<td>Audio</td>
-<td><code>tuney/audio/</code></td>
-<td>Voices, mixer, live output, offline rendering, speech</td>
-</tr>
-<tr>
-<td>MIDI</td>
-<td><code>tuney/midi/</code></td>
-<td>Ports, input, output, files, tuning dumps</td>
-</tr>
-<tr>
-<td>Input</td>
-<td><code>tuney/keyboard/</code></td>
-<td>Global keyboard listener and modifiers</td>
-</tr>
-<tr>
-<td>Persistence</td>
-<td><code>tuney/presets/</code></td>
-<td>Presets and autosave</td>
-</tr>
-<tr>
-<td>UI</td>
-<td><code>tuney/ui/</code></td>
-<td>Qt controls, transport, dialogs, note grid</td>
-</tr>
-</tbody>
-</table>
-<p>Tuney uses Ufor for shared musical definitions such as pitch arithmetic, tuning
-definitions, Scala conversion, oscillator parameters, and gain. Tuney retains
-its UI and CLI annotations, mutable application model, and expression handling.
-Enge generates waveform buffers. Tuney's oscillator settings compose a Ufor
-definition so library field names do not leak into its saved configuration.</p>
-<p>For local development, keep the Reccy, Ufor, and Enge checkouts at <code>../reccy</code>,
-<code>../ufor</code>, and <code>../enge</code>, then run <code>uv sync</code>. Release installations use the pinned
-Git sources pinned in <code>uv.lock</code>; reccy and enge are not currently published on
-PyPI. Verify dependency updates in a separate checkout with <code>uv sync --frozen</code>
-and <code>uv run pytest</code>, in addition to local checks. Editable sibling checkouts
-alone do not establish release compatibility.</p>
-<h2 id="runtime-boundaries">Runtime boundaries<a class="headerlink" href="#runtime-boundaries" title="Permanent link">&para;</a></h2>
-<p>Qt widgets and model edits run on the GUI thread. Keyboard callbacks enqueue
-character presses; MIDI callbacks enqueue MIDI messages. Qt timers consume both
-queues and handle deferred GUI work. MIDI input plays notes directly without
-character mapping or text recording. Closing MIDI input discards pending messages.
-MIDI discovery runs in a background thread only while MIDI is enabled, publishes
-a changed port-name snapshot, and never touches widgets directly.</p>
-<p>The audio callback is real-time code. Do not put GUI calls, blocking I/O,
-logging, model validation, or stream construction in it. Send work to the audio
-engine through its command queue.</p>
-<p>Note submission prepares voices before the callback consumes them. Recording
-copies blocks into a bounded queue; a writer thread drains it. Stopping waits
-for queued writes before closing the file and reports write failures or queue
-overflow. Callback diagnostics and buffer-setting persistence run when the GUI
-polls the engine, or after CLI playback stops. These changes preserve synthesis
-and recording samples; they do not guarantee real-time deadlines in Python.</p>
-<p>Audio and MIDI use the same route from a <code>CharPress</code> through the mapper, scale,
-and tuning. Offline rendering constructs an equivalent mixer without opening a
-live stream. Keep audio-device, MIDI-device, keyboard, and platform effects at
-their package boundaries so unit tests can isolate them.</p>
-<p>GUI audio and test-sheet exports render in a spawned process using captured
-settings and text. Qt polls progress and owns all widget changes. The parent
-owns the temporary output and speech scratch directory, replaces the destination
-only after a successful worker exit, and cleans up after cancellation or failure.
-Cancel and application shutdown terminate the worker. Native speech synthesis
-and frozen application packaging still need platform runtime checks.</p>
-<h2 id="persistence-and-units">Persistence and units<a class="headerlink" href="#persistence-and-units" title="Permanent link">&para;</a></h2>
-<p>Use <code>reccy.runtime.files.atomic_output</code> for destination-side temporary writes;
-writers must close their handles before the context publishes the result. It
-also creates missing parent directories. Single-field GUI edits use
-<code>reccy.configuration.update.validated_update</code>; tuney retains undo, cache
-invalidation, device actions, and widget refresh. Preset merging stays local.</p>
-<p>The GUI holds a <code>reccy.runtime.claims.ResourceClaim</code> on <code>instance.lock</code> for its
-lifetime. The file is stable and must never be deleted or atomically replaced.
-The separate <code>running.txt</code> PID marker still identifies unclean sessions. Close
-all older tuney processes before launching a version using OS-backed claims:
-the old PID-file ownership scheme does not coordinate with OS locks.</p>
-<p>Text undo stores event edits and recorder timing state. Use <code>History.text_edit</code>
-around text mutations; supplying the first affected index avoids copying an
-unchanged prefix while recording. Whole-configuration edits use snapshots,
-and preset undo tracks only the files touched by the preset operation. Undo
-history has no fixed depth limit.</p>
-<p>Presets are partial TOML or JSON configurations and exclude text. Autosave also
-stores text, GUI loop state, and window state. Restore is deliberately tolerant:
-invalid saved fields are discarded one at a time so one stale value cannot stop
-Tuney from starting.</p>
-<p>Quantities accept bare canonical numbers or Pint unit strings. Times use seconds
-or milliseconds as their field descriptions specify, frequencies use hertz, and
-detuning uses cents. Preserve an authored unit spelling through configuration,
-preset, autosave, undo, and file output until the GUI field is edited. Scala
-syntax remains Scala syntax and is not parsed as Pint input.</p>
-<h2 id="change-and-release-checks">Change and release checks<a class="headerlink" href="#change-and-release-checks" title="Permanent link">&para;</a></h2>
-<p>Use the smallest change that keeps GUI, CLI, and runtime state consistent. Add a
-new musical setting to the relevant Pydantic model first, then let its CLI and
-GUI representations derive from that field. Keep runtime-only state cached or
-private, never serialized.</p>
-<p>After changing Python code or data it uses, run the project checks from the
-repository root:</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nv">QT_QPA_PLATFORM</span><span class="o">=</span>offscreen<span class="w"> </span>uv<span class="w"> </span>run<span class="w"> </span>pytest<span class="w"> </span>-n<span class="w"> </span>auto<span class="w"> </span>--dist<span class="o">=</span>loadfile
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>uv<span class="w"> </span>run<span class="w"> </span>ruff<span class="w"> </span>check<span class="w"> </span>--fix<span class="w"> </span>--select<span class="w"> </span>B,E,F,I<span class="w"> </span>tuney<span class="w"> </span><span class="nb">test</span>
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>uv<span class="w"> </span>run<span class="w"> </span>ruff<span class="w"> </span>format
-</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>uv<span class="w"> </span>run<span class="w"> </span>ty<span class="w"> </span>check<span class="w"> </span>tuney
-</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="nv">version</span><span class="o">=</span><span class="k">$(</span>cat<span class="w"> </span>.python-version<span class="k">)</span>
-</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="nv">version</span><span class="o">=</span><span class="si">${</span><span class="nv">version</span><span class="p">//./</span><span class="si">}</span>
-</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>find<span class="w"> </span><span class="nb">test</span><span class="w"> </span>tuney<span class="w"> </span>-name<span class="w"> </span><span class="s1">'*.py'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>xargs<span class="w"> </span>uv<span class="w"> </span>run<span class="w"> </span>pyupgrade<span class="w"> </span>--py<span class="si">${</span><span class="nv">version</span><span class="si">}</span>-plus
-</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>git<span class="w"> </span>diff<span class="w"> </span>--check
-</span></code></pre></div>
-<p>Use <code>-n 0</code> to reproduce a failure serially, or a fixed worker count such as
-<code>-n 2</code> on a constrained machine. <code>--force-regen</code> rewrites committed regression
-fixtures, so run it serially with <code>-n 0 --force-regen</code> and review its changes.</p>
-<p>The release workflow publishes macOS, Windows, and Linux packages after headless
-tests and packaging. It does not launch the packaged application. Before
-announcing a release, extract each package on its target OS and check:</p>
-<ul>
-<li>The packaged GUI opens and closes cleanly, including after an interrupted
-  export or recording.</li>
-<li>Typing and replay produce audible output, and WAV export produces playable
-  audio. Change scale, tuning, sound, and timing controls while testing.</li>
-<li>Presets, Scala import and export, autosave, dark mode, and window resizing
-  work in the packaged GUI.</li>
-<li>With real devices, test MIDI input and output, device reconnect, and global
-  keyboard input. A missing selected MIDI output should be cleared and
-  reported; an output-open failure should disable MIDI output until re-enabled.</li>
-</ul>
-<p>Record which platforms and devices were checked. Headless CI cannot establish
-physical audio, MIDI, keyboard, or window-manager behavior.</p>
+<p>Type to play. Replay the text to hear your original rhythm, or select a
+passage and loop it. Copy and paste within Tuney to keep the timing.
+Text pasted from another app uses the current text timing settings.</p>
+<ol>
+<li>Press <strong>Record</strong> and play or replay your passage.</li>
+<li>Press <strong>Stop</strong> to pause. Press <strong>Record</strong> again to append to the take.</li>
+<li>Press <strong>Save</strong> to write a WAV file or <strong>Clear</strong> to discard the take.</li>
+</ol>
+<p>Save the take before changing the sample rate or channel count.
+To save a piece without playing it live, <a href="../export/">export the text</a>.</p>
+<p>Enable <strong>Run in Background</strong> only if you want Tuney to play keystrokes
+while you type in other apps.</p>
 
 
 
@@ -4064,10 +3852,11 @@ physical audio, MIDI, keyboard, or window-manager behavior.</p>
       
         
         
-      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["navigation.indexes","content.code.copy"],"redirect":null,"search":"../assets/javascripts/workers/search.c47bb847.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["navigation.indexes","content.code.copy"],"redirect":null,"search":"../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
     
     
-      <script src="../assets/javascripts/bundle.77dd0ce9.min.js"></script>
+      <script src="../assets/javascripts/bundle.ef37db6d.min.js"></script>
+      
       
     
   </body>

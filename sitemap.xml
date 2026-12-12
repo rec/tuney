@@ -4,10 +4,13 @@
         <loc>https://rec.github.io/tuney/</loc>
       </url>
       <url>
-        <loc>https://rec.github.io/tuney/handover/</loc>
+        <loc>https://rec.github.io/tuney/export/</loc>
       </url>
       <url>
-        <loc>https://rec.github.io/tuney/maintaining-tuney/</loc>
+        <loc>https://rec.github.io/tuney/midi/</loc>
+      </url>
+      <url>
+        <loc>https://rec.github.io/tuney/recording/</loc>
       </url>
       <url>
         <loc>https://rec.github.io/tuney/reference/tuney/</loc>
@@ -302,6 +305,12 @@
       </url>
       <url>
         <loc>https://rec.github.io/tuney/reference/tuney/ui/tuning_files/</loc>
+      </url>
+      <url>
+        <loc>https://rec.github.io/tuney/settings/</loc>
+      </url>
+      <url>
+        <loc>https://rec.github.io/tuney/tuning/</loc>
       </url>
       <url>
         <loc>https://rec.github.io/tuney/using-tuney/</loc>
