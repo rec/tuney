@@ -1,4 +1,5 @@
 from pydantic import BaseModel, Field
+from reccy.checks import Outcome, Report, Result
 
 MAX_CALLBACK_STATUSES = 64
 
@@ -19,6 +20,27 @@ class AudioDiagnostics(BaseModel):
 
     def record_stream_error(self, error: str) -> None:
         self.stream_errors.append(error)
+
+    def playback_report(self) -> Report:
+        """Inspect pending callback errors without consuming UI notifications."""
+        errors = self.callback_errors.copy()
+        return Report(
+            required=['callback'],
+            results=[
+                Result(
+                    key='callback',
+                    outcome=Outcome.failed if errors else Outcome.passed,
+                    detail='; '.join(errors) or 'No callback errors',
+                ),
+                Result(
+                    key='status',
+                    outcome=Outcome.failed
+                    if self.callback_status_count
+                    else Outcome.passed,
+                    detail=f'{self.callback_status_count} callback status messages',
+                ),
+            ],
+        )
 
     def take_errors(self) -> list[str]:
         errors: list[str] = []

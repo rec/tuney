@@ -515,7 +515,12 @@ def test_callback_failure_is_recorded() -> None:
         engine.callback(np.zeros((4, 1)), 4, 0.0, None)
 
     engine.process_notifications()
+    engine.diagnostics.record_callback_status('underflow')
+    report = engine.diagnostics.playback_report()
+    assert [r.detail for r in report.failures] == ['cannot render block']
+    assert [r.key for r in report.warnings] == ['status']
     assert engine.diagnostics.take_errors() == ['cannot render block']
+    assert engine.diagnostics.playback_report().ok
 
 
 @pytest.mark.parametrize('error', [OSError('device lost'), MemoryError('no memory')])

@@ -301,8 +301,10 @@ class AudioEngine(BaseModel):
                         stream.stop()
                 instrument('audio stream stopped after wait')
         self.process_notifications()
-        if timeout is None and self.diagnostics.callback_errors:
-            raise RuntimeError('; '.join(self.diagnostics.callback_errors))
+        if timeout is None and (
+            failures := self.diagnostics.playback_report().failures
+        ):
+            raise RuntimeError(failures[0].detail)
         if timed_out:
             raise TimeoutError('Audio playback did not finish; audio may be incomplete')
 
