@@ -360,6 +360,14 @@ def test_midi_output_tuning_dump_uses_midi_tuning_standard() -> None:
     assert message.data[-1] == 0x7B
 
 
+def test_tuning_dump_wraps_offset_and_preserves_out_of_range_keys() -> None:
+    message = tuning_dump.tuning_dump(
+        Scale(), Tuning(root_frequency=880), note_offset=1
+    )
+    # Key 0 wraps to note 127 before transposition. Key 1 maps to note 0.
+    assert message.data[21:27] == (127, 127, 127, 12, 0, 0)
+
+
 def test_midi_input_listener_converts_note_without_sending_output() -> None:
     events = []
     midi = Midi(

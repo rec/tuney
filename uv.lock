@@ -3,7 +3,7 @@ revision = 3
 requires-python = ">=3.13"
 
 [options]
-exclude-newer = "2026-12-05T16:52:24.256831Z"
+exclude-newer = "2026-12-05T17:05:32.194403Z"
 exclude-newer-span = "P1W"
 
 [manifest]
@@ -3622,6 +3622,7 @@ source = { editable = "." }
 dependencies = [
     { name = "chardet" },
     { name = "enge" },
+    { name = "middy" },
     { name = "mido" },
     { name = "numpy" },
     { name = "pydantic" },
@@ -3654,6 +3655,7 @@ dev = [
 requires-dist = [
     { name = "chardet", specifier = ">=7.4.3" },
     { name = "enge", git = "ssh://git@github.com/rec/enge.git?branch=main" },
+    { name = "middy" },
     { name = "mido", specifier = ">=1.3.3" },
     { name = "numpy", specifier = ">=2.4.1" },
     { name = "pydantic", specifier = ">=2.13.3" },
