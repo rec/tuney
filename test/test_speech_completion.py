@@ -8,7 +8,7 @@ import pytest
 import soundfile
 
 from tuney.app.app import App
-from tuney.audio.engine import AudioEngine, PlaySpeech, StopAll
+from tuney.audio.engine import MAX_AUDIO_COMMANDS, AudioEngine, PlaySpeech, StopAll
 from tuney.audio.mixer import Mixer
 from tuney.audio.player import Player
 from tuney.audio.speech import SpeechPlayback, SpeechRequest, SpeechSegment
@@ -114,6 +114,35 @@ def test_replay_waits_for_speech_before_stopping_or_looping(
         return
     assert calls == (['drain', 'loop'] if loop else ['drain', 'stop'])
     assert window.is_replaying is loop
+
+
+@pytest.mark.parametrize('overflow', [True, False])
+def test_replay_stops_waiting_for_discarded_or_stalled_speech(
+    monkeypatch: pytest.MonkeyPatch, overflow: bool
+) -> None:
+    app = App(gui=True, use_speech=True, text='a')
+    callbacks: list[Callable[[], None]] = []
+    errors: list[str] = []
+    window = SimpleNamespace(
+        is_replaying=True, after=lambda delay, cb: callbacks.append(cb)
+    )
+    app.__dict__['main_window'] = window
+    engine = app.player.engine
+    engine.__dict__['stream'] = SimpleNamespace(active=True)
+    speech = SpeechPlayback(
+        segments=[SpeechSegment(start=0, data=np.ones((48_000, 1)))], level=1
+    )
+    app.key_recorder.speech = speech
+    engine.submit(PlaySpeech(speech=speech))
+    if overflow:
+        engine.submit_batch([StopAll(finish_speech=True)] * MAX_AUDIO_COMMANDS)
+    else:
+        engine.last_callback_at -= 60
+    monkeypatch.setattr('tuney.app.key_recorder.report_error', errors.append)
+    app.key_recorder.finish_replay(app)
+    callbacks.pop()()
+    assert not callbacks and not window.is_replaying
+    assert ('discarded' if overflow else 'stalled') in errors[0]
 
 
 def test_cli_starts_speech_and_preserves_it_on_normal_completion(monkeypatch) -> None:

@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from functools import cached_property
 from pathlib import Path
-from tempfile import TemporaryDirectory
-from typing import Protocol
+from shutil import disk_usage
+from tempfile import TemporaryDirectory, TemporaryFile
+from typing import BinaryIO, Protocol
 
 import numpy as np
 from numpy.typing import DTypeLike
@@ -35,10 +36,10 @@ class SpeechSegment(BaseModel, frozen=True):
 class SpeechPlayback(BaseModel):
     segments: list[SpeechSegment]
     level: float
+    error: str | None = None
     position: int = 0
     next_segment: int = 0
     active_segments: list[int] = Field(default_factory=list)
-    temporary: TemporaryDirectory[str] | None = Field(default=None, exclude=True)
 
     @cached_property
     def total_frames(self) -> int:
@@ -95,12 +96,13 @@ def render_speech(
 ) -> SpeechPlayback | None:
     if not request.phrases:
         return None
-    temporary = TemporaryDirectory(prefix='tuney-speech-')
-    playback = None
-    try:
-        segments = []
+    offsets: list[tuple[int, int, int, int]] = []
+    with (
+        TemporaryDirectory(prefix='tuney-speech-') as directory,
+        TemporaryFile() as output,
+    ):
         for index, phrase in enumerate(request.phrases):
-            path = Path(temporary.name) / f'phrase-{index}.wav'
+            path = Path(directory) / f'phrase-{index}.wav'
             speech_file = _render_speech(
                 phrase.text, BASE_SPEECH_RATE, path, request.voice
             )
@@ -109,28 +111,19 @@ def render_speech(
                     f'Speech engine produced no audio for phrase {index + 1}: '
                     f'{phrase.text[:80]!r}'
                 )
-            data = _resample_file(
-                speech_file,
-                Path(temporary.name) / f'phrase-{index}.npy',
-                request.sample_rate,
-                request.speed,
-            )
-            segments.append(
-                SpeechSegment(
-                    start=round(phrase.start * request.sample_rate), data=data
-                )
-            )
+            start = round(phrase.start * request.sample_rate)
+            offset = output.tell()
+            _resample_file(speech_file, output, request.sample_rate, request.speed)
+            offsets.append((start, offset, output.tell(), speech_file.channels))
             path.unlink()
-        if segments:
-            playback = SpeechPlayback(
-                segments=sorted(segments, key=lambda s: s.start),
-                level=request.level,
-                temporary=temporary,
-            )
-        return playback
-    finally:
-        if playback is None:
-            temporary.cleanup()
+        # Map only after every write succeeds. Segment views own the one mapping.
+        output.flush()
+        data = np.memmap(output, mode='r', dtype=np.uint8)
+    segments = []
+    for start, offset, end, channels in sorted(offsets):
+        samples = data[offset:end].view(np.float64).reshape(-1, channels)
+        segments.append(SpeechSegment(start=start, data=samples))
+    return SpeechPlayback(segments=segments, level=request.level)
 
 
 class _SpeechFile(BaseModel):
@@ -194,15 +187,15 @@ def _set_voice(engine: _SpeechEngine, name: str) -> None:
 
 
 def _resample_file(
-    speech_file: _SpeechFile, path: Path, sample_rate: int, speed: float
-) -> np.ndarray:
+    speech_file: _SpeechFile, output: BinaryIO, sample_rate: int, speed: float
+) -> None:
     import soundfile
 
     scaled_frames = max(1, round(speech_file.frames / speed))
     frames = max(1, round(scaled_frames * sample_rate / speech_file.sample_rate))
-    data = np.lib.format.open_memmap(
-        path, mode='w+', dtype=np.float64, shape=(frames, speech_file.channels)
-    )
+    required = frames * speech_file.channels * np.dtype(np.float64).itemsize
+    if required > disk_usage(speech_file.path.parent).free:
+        raise SpeechRenderError('Insufficient temporary disk space for speech')
     source_step = (speech_file.frames - 1) / max(1, frames - 1)
     block_size = max(
         1, min(SPEECH_BLOCK_FRAMES, round(SPEECH_BLOCK_FRAMES / max(1, source_step)))
@@ -216,9 +209,9 @@ def _resample_file(
             source.seek(source_start)
             samples = source.read(source_end - source_start, always_2d=True)
             source_positions = np.arange(source_start, source_start + len(samples))
+            block = np.empty((end - start, speech_file.channels))
             for channel in range(speech_file.channels):
-                data[start:end, channel] = np.interp(
+                block[:, channel] = np.interp(
                     positions, source_positions, samples[:, channel]
                 )
-    data.flush()
-    return data
+            output.write(block.tobytes())

@@ -187,7 +187,6 @@ def test_clear_resets_recording_state():
     app.key_recorder.start_time = 100.0
     app.key_recorder.time_offset = 20.0
     app.key_recorder.insert_time = 10.0
-    app.key_recorder.replay_text = 'a'
 
     app.clear()
 
@@ -196,7 +195,6 @@ def test_clear_resets_recording_state():
     assert app.key_recorder.start_time is None
     assert app.key_recorder.time_offset == 0.0
     assert app.key_recorder.insert_time is None
-    assert app.key_recorder.replay_text == ''
     assert main_window.undo_count == 1
 
 
@@ -216,7 +214,6 @@ def test_randomize_timing_replaces_timing_and_keeps_display_text() -> None:
     app.key_recorder.start_time = 100.0
     app.key_recorder.time_offset = 20.0
     app.key_recorder.insert_time = 10.0
-    app.key_recorder.replay_text = 'a'
 
     app.randomize_timing()
 
@@ -226,7 +223,6 @@ def test_randomize_timing_replaces_timing_and_keeps_display_text() -> None:
     assert app.key_recorder.start_time is None
     assert app.key_recorder.time_offset == 0.0
     assert app.key_recorder.insert_time is None
-    assert app.key_recorder.replay_text == ''
     assert main_window.undo_count == 1
 
 

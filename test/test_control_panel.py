@@ -161,11 +161,13 @@ def test_set_app_value_preserves_runtime_objects() -> None:
     app.__dict__['main_window'] = main_window
     app.__dict__['player'] = player
     app.__dict__['note_labels'] = {'a': 'A'}
+    app.char_presses.append(CharPress('a'))
 
     control_panel._set_model_value(app, 'speech_voice', 'Alex')
 
     assert app.main_window is main_window
     assert app.player is player
+    assert app.display_text == 'a'
     assert 'note_labels' not in app.__dict__
 
 
@@ -914,6 +916,30 @@ def test_desktop_preset_selection_applies_settings_and_can_be_undone(
     window.history.undo()
     assert app.sound.gain == 0.25
     assert app.preset is None
+
+
+def test_desktop_nested_control_can_be_undone(monkeypatch: pytest.MonkeyPatch) -> None:
+    from PySide6.QtWidgets import QSpinBox, QWidget
+
+    ensure_qt_app()
+    window = HistoryApp()
+    app = window.app
+    app.gui = True
+    app.__dict__['main_window'] = window
+    parent = QWidget()
+    panel = control_panel.ControlPanel(parent, app, app=app)
+    monkeypatch.setattr(control_panel, '_after', lambda *args: None)
+    length = next(
+        w
+        for w in panel.findChildren(QSpinBox)
+        if control_panel.CONTROL_BINDINGS.get(w, (None,))[0] is app.mapper
+        and control_panel.CONTROL_BINDINGS[w][1] == 'length'
+    )
+    length.setValue(7)
+    length.editingFinished.emit()
+    assert app.mapper.length == 7
+    window.history.undo()
+    assert app.mapper.length == 0
 
 
 def test_control_panel_sections_show_section_presets() -> None:

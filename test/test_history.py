@@ -4,12 +4,12 @@ from types import SimpleNamespace
 import pytest
 from PySide6.QtWidgets import QMessageBox
 
-from test._test_app_keys import HistoryApp
+from test._test_app_keys import FakeGeometry, HistoryApp
 from tuney.app.app import App
 from tuney.presets import preset
 from tuney.presets.autosave import Autosave, AutosaveRestoreError
 from tuney.time.char_press import CharPress
-from tuney.ui import file_commands, history
+from tuney.ui import file_commands, history, startup
 from tuney.ui.replay_controls import on_loop_tempo
 
 
@@ -61,6 +61,79 @@ def test_text_edits_interleave_with_settings_and_restore_recorder_timing() -> No
     assert window.app.key_recorder.insert_time == 100
     window.history.redo()
     assert window.app.max_gap == 2
+
+
+def test_text_undo_pauses_capture_and_preserves_take(tmp_path: Path) -> None:
+    from PySide6.QtWidgets import QWidget
+
+    from test.app_helpers import ensure_qt_app
+    from tuney.audio.player import Player
+    from tuney.ui.state import State, StateChange
+    from tuney.ui.transport import Transport
+
+    ensure_qt_app()
+    window = HistoryApp()
+    app = window.app
+    app.__dict__['main_window'] = window
+    app.__dict__['player'] = Player()
+    take = tmp_path / 'take.wav'
+
+    def handle(change: StateChange) -> bool:
+        if change.state == State.recording:
+            app.audio_recorder.path = take
+        return True
+
+    parent = QWidget()
+    window.ui.transport = Transport(parent, handle, lambda: 1.0)
+    window.ui.transport.record.click()
+    with window.history.text_edit():
+        app.char_presses.append(CharPress('a'))
+    window.history.undo()
+    assert window.ui.transport.state == State.paused
+    assert app.audio_recorder.path == take
+
+
+def test_tempo_edits_share_the_unchanged_score_and_restore_independently() -> None:
+    window = HistoryApp()
+    window.app.char_presses.extend(CharPress('a', time=i) for i in range(1000))
+    for tempo in range(2, 12):
+        on_loop_tempo(window, tempo)
+    scores = [s.tuney['text'] for s in window.history.undo_stack]
+    assert len({id(s) for s in scores}) == 1
+    window.app.char_presses.clear()
+    window.history.undo()
+    assert len(window.app.char_presses) == 1000
+    assert window.history.loop_tempo == 10
+
+
+def test_swap_round_trips_loop_and_geometry(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / 'swap.toml'
+    monkeypatch.setattr(startup, 'autosave_file', path)
+    window = HistoryApp()
+    window.app.__dict__['main_window'] = window
+    geometry = FakeGeometry(10, 20, 640, 480)
+    window.geometry = lambda: geometry
+
+    def restore() -> None:
+        nonlocal geometry
+        saved = window.app.__dict__.pop('_autosave_window_state')
+        geometry = FakeGeometry(**saved.model_dump())
+
+    window._restore_window_state = restore
+    window.history.loop_before = 2
+    window.app.save_autosave(path)
+    geometry = FakeGeometry(100, 200, 800, 600)
+    window.history.loop_before = 3
+    file_commands.on_swap_with_autosave(window)
+    assert (window.history.loop_before, geometry.x(), geometry.height()) == (2, 10, 480)
+    file_commands.on_swap_with_autosave(window)
+    assert (window.history.loop_before, geometry.x(), geometry.height()) == (
+        3,
+        100,
+        600,
+    )
 
 
 def test_invalid_paste_preserves_redo(monkeypatch: pytest.MonkeyPatch) -> None:

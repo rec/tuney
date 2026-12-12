@@ -72,6 +72,19 @@ def test_cancelled_export_does_not_publish_or_leave_temporary_files(
     assert list(tmp_path.iterdir()) == ([path] if existing else [])
 
 
+def test_broken_progress_pipe_cancels_and_cleans_up(tmp_path: Path) -> None:
+    path = tmp_path / 'export.wav'
+    job = ExportJob(path, App(text='a'))
+    job.receiver.close()
+    try:
+        job.poll()
+        assert job.cancelled
+        assert 'progress' in str(job.update.error)
+    finally:
+        job.close()
+    assert not job.temporary.exists() and not path.exists()
+
+
 def test_worker_failure_preserves_destination(tmp_path: Path) -> None:
     path = tmp_path / 'export.unsupported'
     path.write_bytes(b'original')
@@ -196,5 +209,11 @@ def test_poll_escalates_cancel_without_waiting(monkeypatch) -> None:
     assert calls == ['terminate']
     clock[0] = 1
     assert not job.poll()
+    assert not job.poll()
+    assert calls == ['terminate', 'kill']
+    clock[0] = 3
+    with pytest.raises(TimeoutError, match='did not stop'):
+        job.poll()
+    assert not job.finished
     assert not job.poll()
     assert calls == ['terminate', 'kill']

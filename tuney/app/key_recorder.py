@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections import deque
+from threading import Condition
 from typing import TYPE_CHECKING
 
 import mido
@@ -14,6 +16,7 @@ from ..audio.speech import (
 from ..time.char_press import CharPress
 from ..time.sequencer import Sequencer
 from ..time.units import to_ms
+from .input_queue import INPUT_EVENTS_PER_TICK, INPUT_QUEUE_CAPACITY
 from .platform_info import instrument, report_error
 
 if TYPE_CHECKING:
@@ -26,8 +29,8 @@ class KeyRecorder(BaseModel):
     _scanned_presses: list[CharPress] | None = PrivateAttr(None)
     _scanned_count: int = PrivateAttr(0)
     _held_notes: dict[str, bool] = PrivateAttr(default_factory=dict)
-    _replay_midi: dict[tuple[int, int, int], tuple[mido.OutputPort, mido.Message]] = (
-        PrivateAttr(default_factory=dict)
+    _replay_midi: dict[tuple[int, int, int], tuple[mido.OutputPort, int]] = PrivateAttr(
+        default_factory=dict
     )
 
     sequencer: Sequencer | None = Field(default=None, exclude=True)
@@ -35,7 +38,6 @@ class KeyRecorder(BaseModel):
     start_time: Seconds | None = None
     time_offset: Milliseconds = 0.0
     insert_time: Milliseconds | None = None
-    replay_text: str = ''
     backspace_repeat_after_id: str | None = None
 
     def recorded_char_press(
@@ -104,60 +106,75 @@ class KeyRecorder(BaseModel):
         if sequencer:
             instrument('key recorder stop old sequencer')
             sequencer.stop()
-        self._release_replay_midi()
+        self.release_replay_midi()
         state.player.stop_all()
         self.speech = None
 
-        self.replay_text = ''
         if state.main_window.is_replaying:
             char_presses = state.replay_char_presses()
+            if not char_presses:
+                state.stop_replaying()
+                return
             instrument('key recorder replay events', count=len(char_presses))
-            active_indexes = text_timing_active_indexes(char_presses)
+            active_indexes = (
+                text_timing_active_indexes(char_presses)
+                if state.show_text_timings
+                else {}
+            )
             if state.show_text_timings:
                 state.main_window.update_text_display()
                 state.main_window.ui.set_active_text_timing(None)
             else:
-                state.main_window.ui.set_text(self.replay_text)
+                state.main_window.ui.set_text('')
                 state.main_window.ui.set_play_cursor(0)
 
-            def deliver(char_press: CharPress | None) -> None:
+            pending: deque[CharPress | None] = deque()
+            changed = Condition()
+
+            def deliver() -> None:
                 if (
                     self.sequencer is not sequencer
                     or not state.main_window.is_replaying
                 ):
                     return
-                if char_press:
+                with changed:
+                    batch = [
+                        pending.popleft()
+                        for _ in range(min(len(pending), INPUT_EVENTS_PER_TICK))
+                    ]
+                    more = bool(pending)
+                    changed.notify()
+                added = []
+                for char_press in batch:
+                    if char_press is None:
+                        break
                     if state.show_text_timings:
                         state.main_window.ui.set_active_text_timing(
                             active_indexes.get(id(char_press)),
                         )
-                    if char_press.is_press:
-                        self.replay_text += char_press.char
-                        if not state.show_text_timings:
-                            state.main_window.ui.set_text(self.replay_text)
-                            state.main_window.ui.set_play_cursor(
-                                len(self.replay_text),
-                            )
-                    if sent := state.play_char(char_press):
-                        port, message = sent
-                        key = (id(port), message.channel, message.note)
-                        if message.type == 'note_on' and message.velocity > 0:
-                            self._replay_midi[key] = (
-                                port,
-                                mido.Message(
-                                    'note_on',
-                                    channel=message.channel,
-                                    note=message.note,
-                                    velocity=0,
-                                ),
-                            )
-                        else:
-                            self._replay_midi.pop(key, None)
-                else:
+                    elif char_press.is_press:
+                        added.append(char_press.char)
+                    self.play_replay_char(state, char_press)
+                if added:
+                    state.main_window.ui.append_text(''.join(added))
+                if batch[-1] is None:
                     self.finish_replay(state)
+                elif more:
+                    state.main_window.after(0, deliver)
 
             def callback(char_press: CharPress | None) -> None:
-                state.main_window.after(0, deliver, char_press)
+                with changed:
+                    while (
+                        len(pending) >= INPUT_QUEUE_CAPACITY
+                        and self.sequencer is sequencer
+                    ):
+                        changed.wait(0.1)
+                    if self.sequencer is not sequencer:
+                        return
+                    schedule = not pending
+                    pending.append(char_press)
+                if schedule:
+                    state.main_window.after(0, deliver)
 
             sequencer = self.sequencer = Sequencer(
                 char_presses=char_presses,
@@ -208,7 +225,7 @@ class KeyRecorder(BaseModel):
         instrument('key recorder finish replay')
         if not state.main_window.is_replaying:
             return
-        self._release_replay_midi()
+        self.release_replay_midi()
         if (
             self.speech is not None
             and not self.speech.complete
@@ -225,6 +242,13 @@ class KeyRecorder(BaseModel):
                 ):
                     return
                 if not speech.complete and state.player.engine.stream.active:
+                    if speech.error or state.player.engine.callback_stalled():
+                        report_error(
+                            speech.error or 'Audio callback stalled during speech'
+                        )
+                        self.speech = None
+                        state.stop_replaying()
+                        return
                     state.main_window.after(20, finish)
                 else:
                     self.finish_replay(state)
@@ -232,17 +256,32 @@ class KeyRecorder(BaseModel):
             state.main_window.after(20, finish)
             return
         self.speech = None
-        if state.main_window.history.loop_replay and state.replay_char_presses():
+        if state.main_window.history.loop_replay:
             state.on_replay()
             return
         state.player.stop_all()
         state.stop_replaying()
 
-    def _release_replay_midi(self) -> None:
+    def play_replay_char(self, state: App, press: CharPress) -> None:
+        if not (sent := state.play_char(press)):
+            return
+        port, message = sent
+        key = (id(port), message.channel, message.note)
+        _, count = self._replay_midi.get(key, (port, 0))
+        if message.type == 'note_on' and message.velocity > 0:
+            self._replay_midi[key] = port, count + 1
+        elif count > 1:
+            self._replay_midi[key] = port, count - 1
+        else:
+            self._replay_midi.pop(key, None)
+
+    def release_replay_midi(self) -> None:
         while self._replay_midi:
-            _, (port, release) = self._replay_midi.popitem()
+            (_, channel, note), (port, count) = self._replay_midi.popitem()
+            release = mido.Message('note_on', channel=channel, note=note, velocity=0)
             try:
-                port.send(release)
+                for _ in range(count):
+                    port.send(release)
             except (OSError, RuntimeError, SystemError, ValueError) as error:
                 report_error(f'Could not release replay MIDI note: {error}')
 
@@ -252,7 +291,6 @@ class KeyRecorder(BaseModel):
         self.start_time = None
         self.time_offset = 0.0
         self.insert_time = None
-        self.replay_text = ''
 
 
 def last_char_index(char_presses: list[CharPress]) -> int:

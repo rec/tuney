@@ -89,6 +89,10 @@ class FakeApp:
             pass
 
         @staticmethod
+        def append_text(_: str) -> None:
+            pass
+
+        @staticmethod
         def set_text_timings(_: list[list[str]]) -> None:
             pass
 

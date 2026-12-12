@@ -1,11 +1,9 @@
 # tuney code review
 
-Reviewed local main at `023976c` on 12 December 2026. The original findings
-follow the resolution log. This was a static review of source, tests and user documentation. The
-examples are proposed regression checks. No application, hardware or tests
-were run. I found no concrete lock cycle, native use-after-free, dangling
-pointer or out-of-bounds access. The liveness and resource risks I found
-involve worker ownership, unbounded waits, retained data and queued work.
+The resolution log covers all 33 findings from the 12 December 2026
+review. The original descriptions and line references below it refer to
+`023976c`. The review found no concrete lock cycle, native use-after-free,
+dangling pointer or out-of-bounds access.
 
 ## Resolution log
 
@@ -19,9 +17,26 @@ involve worker ownership, unbounded waits, retained data and queued work.
   the player. A failed save leaves the take paused. Exit offers Save,
   Discard and Cancel. Presets reuse the state restoration path.
 - **5** The bound desktop model drives selector and undo handling.
-  The panel test selects ambient-text and undoes its gain change.
+  Panel tests undo both a preset selection and a nested mapper edit.
 - **6** Integer conversion clips, rounds and biases at the device boundary.
   The WAV tests check all four formats against the floating recording.
+- **7–9, 27** Replay and CLI track successful sends per destination and
+  release every outstanding press. MIDI files close held notes at the last
+  tick. Input preserves the existing inverse offset and remembers each
+  channel's mapped pitch until release.
+  Settings changes route listener and speech work to the application.
+  Panel edits and scale randomization retain live typed text.
+  Tests use fake ports and verify keyboard listener start and stop.
+- **11–14** Dropped or stalled speech terminates replay. A failing
+  notification no longer strands pending work. Export polling reports
+  a post-kill timeout and retains the job for cleanup. Speech preparation
+  checks free space, writes bounded blocks to one temporary file and maps
+  it once on success.
+- **17** Startup and Swap share session decoding. The two-swap regression
+  verifies loop settings and geometry in both directions.
+- **22–24** Replay uses a bounded queue and incremental text updates.
+  Each loop generates one timeline. Adjacent settings snapshots share the
+  same unchanged score, including across redo.
 - **10, 18** Tracked key releases precede shortcut handling. Clipboard
   state validates before taking a checkpoint, preserving redo on failure.
 - **19, 28** Case-insensitive maps retain each normalized key's first
@@ -34,6 +49,21 @@ involve worker ownership, unbounded waits, retained data and queued work.
   class after checking the repository and sibling Python projects.
 - **30–33** Updated the guide, documentation home, octave help and
   generated schema examples to match audio, MIDI and CLI behavior.
+
+## Verification
+
+The first batch passed 675 tests. The final local run of
+`uv run --frozen pytest -q --tb=short` passed 693 tests on macOS with
+Python 3.13. Ruff checks, formatting, pyupgrade and Git whitespace checks
+passed. Type checking reported no errors and one existing warning about
+the return value of `QFile.moveToTrash` in the config-file command.
+
+The tests used offscreen Qt, simulated devices and WAV files. They covered
+a 10,000-event replay burst, 32 speech segments sharing one mapping and
+ten changes to the tempo of a 1,000-event score. Physical MIDI and audio
+devices, global keyboard permissions, Windows and Linux remain unverified.
+
+## Original findings at 023976c
 
 ## Fix first
 

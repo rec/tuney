@@ -34,6 +34,7 @@ class ExportJob:
     """The parent alone publishes output; a disposable process renders it."""
 
     cancel_deadline: float | None = None
+    kill_deadline: float | None = None
 
     def __init__(
         self, destination: Path, app: App, preset_names: list[str] | None = None
@@ -95,15 +96,23 @@ class ExportJob:
     def poll(self) -> bool:
         if self.finished:
             return True
-        self._read_updates()
         if self.process.is_alive():
+            if not self.cancelled:
+                self._read_updates()
             if self.cancel_deadline is not None and monotonic() >= self.cancel_deadline:
                 self._kill_cancelled_worker()
+            elif self.kill_deadline is not None and monotonic() >= self.kill_deadline:
+                self.kill_deadline = None
+                raise TimeoutError(
+                    'Export worker did not stop; export may be incomplete'
+                )
             return False
         self.process.join()
-        self._read_updates()
         try:
             if not self.cancelled:
+                self._read_updates()
+                if self.cancelled:
+                    return True
                 if self.process.exitcode != 0 or not self.update.success:
                     self.update = self.update.model_copy(
                         update={
@@ -148,17 +157,21 @@ class ExportJob:
 
     def _kill_cancelled_worker(self) -> None:
         self.cancel_deadline = None
+        self.kill_deadline = monotonic() + EXPORT_KILL_TIMEOUT_SECONDS
         try:
             self.process.kill()
         except ProcessLookupError:
             pass
 
     def _read_updates(self) -> None:
-        while self.receiver.poll():
-            try:
+        try:
+            while self.receiver.poll():
                 self.update = self.receiver.recv()
-            except EOFError:
-                break
+        except EOFError:
+            return
+        except OSError as error:
+            self.update = ExportUpdate(error=f'Could not read export progress: {error}')
+            self.cancel()
 
 
 def render_export(request: ExportRequest, sender: Connection) -> None:

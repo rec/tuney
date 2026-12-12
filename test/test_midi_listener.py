@@ -27,12 +27,27 @@ def test_midi_messages_play_in_order_on_the_consuming_thread() -> None:
     assert played == []
     listener.dispatch_pending()
     assert played == [
-        (midi.output.tuney_note(60), True, get_ident()),
-        (midi.output.tuney_note(60), False, get_ident()),
-        (midi.output.tuney_note(62), False, get_ident()),
+        (60, True, get_ident()),
+        (60, False, get_ident()),
     ]
     listener.dispatch_pending()
-    assert len(played) == 3
+    assert len(played) == 2
+
+
+def test_omni_holds_pitch_until_last_channel_releases() -> None:
+    played: list[tuple[int, bool]] = []
+    midi = Midi()
+    midi.output.note_offset = 12
+    listener = MidiListener(midi, lambda note, down: played.append((note, down)))
+    for channel in (1, 2):
+        listener.on_message(mido.Message('note_on', channel=channel, note=60))
+    listener.on_message(mido.Message('note_off', channel=1, note=60))
+    listener.dispatch_pending()
+    assert played == [(48, True)]
+    midi.output.note_offset = 0
+    listener.on_message(mido.Message('note_on', channel=2, note=60, velocity=0))
+    listener.dispatch_pending()
+    assert played == [(48, True), (48, False)]
 
 
 def test_closing_midi_input_discards_pending_messages() -> None:
@@ -59,4 +74,4 @@ def test_midi_burst_bounds_backlog_and_keeps_release() -> None:
     for _ in range(8):
         listener.dispatch_pending()
     assert (60, False) in played
-    assert len(played) == 256
+    assert len(played) == 129

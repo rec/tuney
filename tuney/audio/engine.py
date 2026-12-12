@@ -176,7 +176,7 @@ class AudioEngine(BaseModel):
                                 del queue[index]
                                 break
                         else:
-                            queue.clear()
+                            self._discard_commands()
                             queue.append(StopAll(finish_speech=True))
                             if isinstance(command, (StopAll, PreparedNote)):
                                 break
@@ -184,7 +184,7 @@ class AudioEngine(BaseModel):
                         isinstance(command, StopAll)
                         and len(queue) >= MAX_AUDIO_COMMANDS
                     ):
-                        queue.clear()
+                        self._discard_commands()
                     queue.append(command)
             else:
                 queue.extend(prepared)
@@ -257,7 +257,8 @@ class AudioEngine(BaseModel):
             stream.stop()
             stream.close()
         self.process_notifications()
-        self.__dict__.pop('commands', None)
+        with self._command_lock:
+            self._discard_commands()
         self.mixer.pressed_notes.clear()
         self.mixer.voices.clear()
         self.stop_when_silent = False
@@ -268,6 +269,9 @@ class AudioEngine(BaseModel):
         self.close()
         if restart:
             self.start()
+
+    def callback_stalled(self) -> bool:
+        return monotonic() - self.last_callback_at > AUDIO_CALLBACK_STALL_SECONDS
 
     def wait(self, timeout: float | None = None) -> None:
         timed_out = False
@@ -280,10 +284,7 @@ class AudioEngine(BaseModel):
                         while not self.playback_complete.wait(
                             AUDIO_CALLBACK_POLL_SECONDS
                         ):
-                            if (
-                                monotonic() - self.last_callback_at
-                                > AUDIO_CALLBACK_STALL_SECONDS
-                            ):
+                            if self.callback_stalled():
                                 timed_out = True
                                 break
                     else:
@@ -347,6 +348,12 @@ class AudioEngine(BaseModel):
                 if not reported and (error := sys.exception()) is not None:
                     self.notifications.put((True, f'{type(error).__name__}: {error}'))
 
+    def _discard_commands(self) -> None:
+        for command in self.commands:
+            if isinstance(command, PlaySpeech):
+                command.speech.error = 'Speech was discarded before playback'
+        self.commands.clear()
+
     def _drain_commands(self) -> None:
         for _ in range(COMMANDS_PER_CALLBACK):
             with self._command_lock:
@@ -362,10 +369,14 @@ class AudioEngine(BaseModel):
                 self.mixer.polyphony = command.polyphony
                 self.mixer.synchronize_oscillators = command.synchronize_oscillators
             elif isinstance(command, PlaySpeech):
+                if self.speech is not None and self.speech is not command.speech:
+                    self.speech.error = 'Speech was replaced during playback'
                 self.speech = command.speech
             else:
                 self.stop_when_silent = True
                 if not command.finish_speech:
+                    if self.speech is not None:
+                        self.speech.error = 'Speech was stopped'
                     self.speech = None
                 self.mixer.stop_all()
 

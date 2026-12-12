@@ -75,6 +75,8 @@ class KeyboardListener(Runnable):
 
     def _run(self) -> None:
         self.listener.__enter__()
+        if not self.is_running:
+            self.listener.stop()
         self.listener.join()
 
     def stop(self) -> None:

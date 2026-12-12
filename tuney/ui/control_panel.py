@@ -14,7 +14,7 @@ from PySide6.QtGui import QResizeEvent
 from reccy.configuration import units
 from reccy.configuration.update import validated_update
 
-from ..app.key_recorder import speech_phrases
+from ..app.app_runtime import AppRuntime
 from ..app.platform_info import instrument
 from ..audio.device import Device
 from ..audio.polyphony import Polyphony
@@ -42,23 +42,6 @@ from .control_panel_layout import (
 )
 from .control_panel_spin import _NumericDoubleSpinBox, _NumericSpinBox
 from .tooltip import Tooltip
-
-SPEECH_FIELDS = {
-    'use_speech',
-    'use_phrase_mode',
-    'speech_level',
-    'speech_speed',
-    'speech_voice',
-}
-APP_RUNTIME_CACHE = {
-    'audio_recorder',
-    'global_config',
-    'keyboard_listener',
-    'key_recorder',
-    'main_window',
-    'midi_listener',
-    'player',
-}
 
 if TYPE_CHECKING:
     from ..app.app import App
@@ -785,11 +768,6 @@ def _add_bool_control(
                     data.start()
                 _send_tuning(parent)
                 _handle_midi_output_failure(parent, data)
-            if isinstance(data, MidiIn) and (state := _control_panel(parent).app):
-                if checked:
-                    state.midi_listener.start()
-                else:
-                    state.midi_listener.close()
             if state := _control_panel(parent).app:
                 state.main_window.sync_midi_device_monitor()
 
@@ -1077,8 +1055,8 @@ def _set_model_value(
     if isinstance(data, Device):
         data.notify_change()
     if parent is not None and old_value != validated_value:
-        _prepare_speech_if_changed(parent, data, name)
-    if parent is not None and old_value != validated_value:
+        if app := _control_panel(parent).app:
+            app.setting_changed(data, name)
         if not (
             isinstance(data, MidiOut)
             and name != 'note_offset'
@@ -1096,34 +1074,13 @@ def _checkpoint_undo(parent: QtWidgets.QWidget) -> None:
         control_panel.app.main_window.history.checkpoint_undo()
 
 
-def _prepare_speech_if_changed(
-    parent: QtWidgets.QWidget, data: BaseModel, name: str
-) -> None:
-    if name not in SPEECH_FIELDS:
-        return
-    control_panel = _control_panel(parent)
-    app = control_panel.app
-    if (
-        app is data
-        and app is not None
-        and app.use_speech
-        and app.main_window.is_replaying
-        and app.main_window.history.loop_replay
-    ):
-        app.player.prepare_speech(
-            speech_phrases(app.replay_char_presses(), app.use_phrase_mode),
-            app.speech_level,
-            app.speech_speed,
-            app.speech_voice,
-        )
-
-
 def _clear_cached_values(data: BaseModel) -> None:
+    if isinstance(data, AppRuntime):
+        data.__dict__.pop('note_labels', None)
+        return
     fields = type(data).model_fields
     for key in tuple(data.__dict__):
-        if key not in fields and not (
-            type(data).__name__ == 'App' and key in APP_RUNTIME_CACHE
-        ):
+        if key not in fields:
             data.__dict__.pop(key, None)
 
 

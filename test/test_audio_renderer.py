@@ -1180,6 +1180,43 @@ def test_render_speech_aligns_phrases_without_stretching(monkeypatch) -> None:
     np.testing.assert_allclose(playback.render(SAMPLE_RATE // 2, np.float32, 1), 0.5)
 
 
+def test_speech_uses_one_mapping_and_cleans_up_on_disk_shortage(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    paths: list[Path] = []
+
+    def render(
+        text: str, rate: int, path: Path, voice: str | None
+    ) -> speech._SpeechFile:
+        paths.append(path)
+        soundfile.write(path, np.zeros(SAMPLE_RATE), SAMPLE_RATE)
+        return speech._SpeechFile(
+            path=path, sample_rate=SAMPLE_RATE, frames=SAMPLE_RATE, channels=1
+        )
+
+    monkeypatch.setattr(speech, '_render_speech', render)
+    request = SpeechRequest(
+        phrases=[SpeechPhrase(text='a', start=i) for i in range(32)],
+        sample_rate=SAMPLE_RATE,
+        level=1,
+        speed=1,
+        voice=None,
+    )
+    playback = speech.render_speech(request)
+    assert playback is not None
+    assert len({id(s.data._mmap) for s in playback.segments}) == 1
+    assert sum(s.data.nbytes for s in playback.segments) == 32 * SAMPLE_RATE * 8
+    paths.clear()
+    monkeypatch.setattr(
+        speech,
+        'disk_usage',
+        lambda _: SimpleNamespace(free=0 if len(paths) > 1 else 1_000_000),
+    )
+    with pytest.raises(speech.SpeechRenderError, match='disk space'):
+        speech.render_speech(request)
+    assert len(paths) == 2 and not paths[0].parent.exists()
+
+
 def test_render_speech_scales_phrase_duration(monkeypatch) -> None:
     rates = []
 

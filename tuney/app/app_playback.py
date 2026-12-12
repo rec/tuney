@@ -14,6 +14,7 @@ from ..audio.mixer import NotePress
 from ..audio.speech import SpeechPlayback, SpeechRequest, render_speech
 from ..config.serialize import serialize
 from ..midi.file import MIDI_FILE_TICKS_PER_BEAT, is_midi_file, write_midi_file
+from ..midi.midi import MidiIn
 from ..time.char_press import CharPress
 from ..time.sequencer import Sequencer
 from ..time.units import to_ms
@@ -28,6 +29,26 @@ if TYPE_CHECKING:
 
 
 class AppPlayback(AppState):
+    def setting_changed(self, model: object, name: str) -> None:
+        if isinstance(model, MidiIn):
+            self.midi_listener.close()
+            self.midi_listener.start()
+        elif model is self:
+            if name == 'run_in_background':
+                self.sync_background_listener()
+            elif (
+                name in SPEECH_FIELDS
+                and self.use_speech
+                and self.main_window.is_replaying
+                and self.main_window.history.loop_replay
+            ):
+                self.player.prepare_speech(
+                    speech_phrases(self.replay_char_presses(), self.use_phrase_mode),
+                    self.speech_level,
+                    self.speech_speed,
+                    self.speech_voice,
+                )
+
     def on_char(self, c: CharPress, *, release_held: bool = False) -> None:
         if not c.is_press and c.pressed_char and c.pressed_char == c.char.swapcase():
             c = CharPress(c.pressed_char, False, c.time)
@@ -246,13 +267,15 @@ class AppPlayback(AppState):
             if c:
                 if c.is_press:
                     print(c.char, end='', flush=True)
-                self.play_char(c)
+                self.key_recorder.play_replay_char(cast('App', self), c)
 
         try:
             Sequencer(char_presses=self.char_presses, callback=callback).run()
         except KeyboardInterrupt:
             print()
             raise
+        finally:
+            self.key_recorder.release_replay_midi()
         print()
 
     def _loop_window(
@@ -274,3 +297,12 @@ class AppPlayback(AppState):
         if result and suffix:
             result.append(CharPress(time=result[-1].time + suffix))
         return result
+
+
+SPEECH_FIELDS = {
+    'use_speech',
+    'use_phrase_mode',
+    'speech_level',
+    'speech_speed',
+    'speech_voice',
+}

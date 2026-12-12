@@ -54,14 +54,24 @@ class PreparedSpeech(BaseModel):
             return playback
 
     def _render_pending(self) -> None:
+        try:
+            self._drain_requests()
+        finally:
+            with self._lock:
+                self.worker = None
+                if self._pending is not None or self._waiting_replay is not None:
+                    self.worker = start_thread(self._render_pending)
+
+    def _drain_requests(self) -> None:
         while True:
             with self._lock:
+                ready = None
                 if self._waiting_replay is not None:
-                    request = self._waiting_replay[0]
+                    request, ready = self._waiting_replay
+                    self._waiting_replay = None
                 elif self._pending is not None:
                     request = self._pending
                 else:
-                    self.worker = None
                     return
                 if self._pending == request:
                     self._pending = None
@@ -72,6 +82,7 @@ class PreparedSpeech(BaseModel):
                     playback = render_speech(request)
                 except (
                     ArithmeticError,
+                    AttributeError,
                     ImportError,
                     MemoryError,
                     OSError,
@@ -83,14 +94,13 @@ class PreparedSpeech(BaseModel):
             with self._lock:
                 if self._pending == request:
                     self._pending = None
-                ready = None
                 if (
                     self._waiting_replay is not None
                     and self._waiting_replay[0] == request
                 ):
                     _, ready = self._waiting_replay
                     self._waiting_replay = None
-                elif error is None:
+                elif ready is None and error is None:
                     self.request, self.playback = request, playback
             if ready is not None:
                 ready(playback, error)

@@ -45,18 +45,16 @@ class Autosave(BaseModel, frozen=True):
         ):
             return None
         try:
-            data = read_file(self.path)
+            data, loop_state, window_state, session_error = self.read_session()
         except (OSError, ValueError) as error:
             return AutosaveRestoreError(f'Could not restore {self.path}: {error}')
-        loop_state, loop_error = _loop_state(data.pop('loop', None))
-        window_state, window_error = _window_state(data.pop('window', None))
         if data.get('load_autosave') is False:
             state.restore_data({'gui': state.gui, 'load_autosave': False})
             if loop_state is not None:
                 state.__dict__['_autosave_loop_state'] = loop_state
             if window_state is not None:
                 state.__dict__['_autosave_window_state'] = window_state
-            return loop_error or window_error
+            return session_error
         restore_error: ValidationError | None = None
         while True:
             try:
@@ -65,10 +63,8 @@ class Autosave(BaseModel, frozen=True):
                     state.__dict__['_autosave_loop_state'] = loop_state
                 if window_state is not None:
                     state.__dict__['_autosave_window_state'] = window_state
-                if restore_error is None:
-                    return loop_error or window_error
-                if loop_error is not None or window_error is not None:
-                    return loop_error or window_error
+                if restore_error is None or session_error is not None:
+                    return session_error
                 return AutosaveRestoreError(
                     f'Could not restore fields from {self.path}: {restore_error}'
                 )
@@ -79,6 +75,19 @@ class Autosave(BaseModel, frozen=True):
                     return AutosaveRestoreError(
                         f'Could not restore fields from {self.path}: {error}'
                     )
+
+    def read_session(
+        self,
+    ) -> tuple[
+        dict[str, object],
+        LoopState | None,
+        WindowState | None,
+        AutosaveRestoreError | None,
+    ]:
+        data = read_file(self.path)
+        loop, loop_error = _loop_state(data.pop('loop', None))
+        window, window_error = _window_state(data.pop('window', None))
+        return data, loop, window, loop_error or window_error
 
 
 def _loop_state(data: object) -> tuple[LoopState | None, AutosaveRestoreError | None]:

@@ -44,7 +44,17 @@ class ExportDialog(QProgressDialog):
             return
         self.polling = True
         try:
-            finished = self.job.poll()
+            try:
+                finished = self.job.poll()
+            except TimeoutError as error:
+                self.hide()
+                self.main_window._is_saving = False
+                self.main_window.export_dialog = None
+                self.timer.setInterval(1000)
+                self.timer.timeout.disconnect(self.poll)
+                self.timer.timeout.connect(self.reap)
+                QMessageBox.critical(self.main_window, self.windowTitle(), str(error))
+                return
             if not finished:
                 self.setLabelText(self.job.update.message)
                 self.setValue(self.job.update.percent)
@@ -54,13 +64,18 @@ class ExportDialog(QProgressDialog):
             self.main_window._has_focus = False
             self.main_window.export_dialog = None
             self.hide()
-            if not self.job.cancelled and self.job.update.error:
+            if self.job.update.error:
                 QMessageBox.critical(
                     self.main_window, self.windowTitle(), self.job.update.error
                 )
             self.deleteLater()
         finally:
             self.polling = False
+
+    def reap(self) -> None:
+        if self.job.poll():
+            self.timer.stop()
+            self.deleteLater()
 
     def shutdown(self) -> None:
         self.timer.stop()

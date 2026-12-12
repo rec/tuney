@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QMessageBox
 from reccy.runtime.files import atomic_output
 
 from ..app.platform_info import instrument
-from ..presets.preset import delete_presets, preset_names, read_file, write_preset
+from ..presets.preset import delete_presets, preset_names, write_preset
 from ..time.char_press import CharPress
 from ..time.sequencer import is_sorted
 from . import main_menu
@@ -244,7 +244,9 @@ def on_swap_with_autosave(main_window: MainWindow, *_: object) -> None:
     instrument('ui swap with autosave')
     path = main_window.app._autosave.path
     try:
-        data = read_file(path)
+        data, loop, geometry, problem = main_window.app._autosave.read_session()
+        if problem is not None:
+            raise problem
         type(main_window.app).model_validate(data)
     except (OSError, ValueError, ValidationError) as error:
         QMessageBox.critical(main_window, 'Swap with autosave', str(error))
@@ -254,6 +256,16 @@ def on_swap_with_autosave(main_window: MainWindow, *_: object) -> None:
         with atomic_output(path) as staged:
             main_window.app.save_autosave(staged)
             main_window.app.restore_data(data)
+            if loop is not None:
+                main_window.history.loop_state = loop
+                main_window.ui.refresh_loop_controls()
+                main_window.ui.set_loop_state(loop.replay)
+                main_window.ui.set_randomize_on_each_loop_state(
+                    loop.randomize_on_each_loop
+                )
+            if geometry is not None:
+                main_window.app.__dict__['_autosave_window_state'] = geometry
+                main_window._restore_window_state()
             main_window.sync_config_actions()
             main_window.ui.rebuild_control_panel()
             main_window.ui.rebuild_note_grid()

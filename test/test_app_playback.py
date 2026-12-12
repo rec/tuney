@@ -5,11 +5,13 @@ from threading import Event, Thread
 
 import mido
 import pytest
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QKeyEvent
 
 from tuney.app.app import App
-from tuney.app.input_queue import INPUT_EVENTS_PER_TICK, InputQueue
+from tuney.app.input_queue import (
+    INPUT_EVENTS_PER_TICK,
+    INPUT_QUEUE_CAPACITY,
+    InputQueue,
+)
 from tuney.app.key_recorder import KeyRecorder, speech_phrases
 from tuney.audio.mixer import NotePress
 from tuney.audio.player import Player, PreparedSpeech
@@ -19,6 +21,7 @@ from tuney.midi import port
 from tuney.midi.listener import MidiListener
 from tuney.midi.midi import Midi, MidiIn, MidiOut
 from tuney.time.char_press import CharPress
+from tuney.time.sequencer import Sequencer
 from tuney.time.text_timings import TextTimings
 from tuney.ui import key_events, main_window, midi_devices
 from tuney.ui.main_window import MainWindow
@@ -49,6 +52,55 @@ def test_gui_start_uses_background_listener_when_enabled(monkeypatch) -> None:
     app.start()
 
     assert started == [True]
+
+
+def test_restoring_inputs_reuses_or_rebinds_ports_and_background_listener(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[str] = []
+
+    class Port:
+        def __init__(self, name: str) -> None:
+            self.name = name
+
+        def __call__(self, callback: Callable[..., None]) -> 'Port':
+            calls.append(f'open {self.name}')
+            return self
+
+        def close(self) -> None:
+            calls.append(f'close {self.name}')
+
+    monkeypatch.setattr('tuney.midi.listener.InputPort', Port)
+    monkeypatch.setattr(
+        KeyboardListener, 'start', lambda self: calls.append('start keys')
+    )
+    monkeypatch.setattr(
+        KeyboardListener, 'stop', lambda self: calls.append('stop keys')
+    )
+    app = App(gui=True, midi=Midi(input=MidiIn(enable=True, name='one')))
+    window = FakeApp()
+    window.app = app
+    app.__dict__['main_window'] = window
+    app.start()
+    original = app.dump_data()
+    app.restore_data(original)
+    app.restore_data(
+        {
+            'gui': True,
+            'run_in_background': True,
+            'midi': {'input': {'enable': True, 'name': 'two'}},
+        }
+    )
+    app.restore_data(original)
+    assert calls == [
+        'open one',
+        'close one',
+        'open two',
+        'start keys',
+        'close two',
+        'open one',
+        'stop keys',
+    ]
 
 
 def test_gui_start_leaves_midi_device_monitor_stopped_when_midi_is_disabled() -> None:
@@ -408,6 +460,26 @@ def test_stale_finished_replay_does_not_restart_when_stopped(monkeypatch) -> Non
     assert not main_window.is_replaying
 
 
+def test_loop_generates_one_timeline_per_restart(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    app = App(gui=True, text='a')
+    window = FakeApp()
+    window.is_replaying = window.loop_replay = True
+    app.__dict__['main_window'] = window
+    generated: list[CharPress] = []
+
+    def generate(self: App) -> list[CharPress]:
+        generated.append(CharPress('a'))
+        return generated
+
+    monkeypatch.setattr(App, 'replay_char_presses', generate)
+    monkeypatch.setattr(Sequencer, 'start', lambda _: None)
+    app.key_recorder.finish_replay(app)
+    assert len(generated) == 1
+    assert app.key_recorder.sequencer.char_presses == generated
+
+
 def test_finished_empty_replay_stops_when_looping() -> None:
     app = App(gui=True)
     main_window = FakeApp()
@@ -451,6 +523,10 @@ def test_replay_moves_cursor_as_text_is_played(monkeypatch) -> None:
         def set_text(self, text: str) -> None:
             self.text.append(text)
 
+        def append_text(self, text: str) -> None:
+            self.text.append(self.text[-1] + text)
+            self.cursor.append(len(self.text[-1]))
+
         def set_play_cursor(self, index: int | None) -> None:
             self.cursor.append(index)
 
@@ -485,6 +561,47 @@ def test_replay_moves_cursor_as_text_is_played(monkeypatch) -> None:
 
     assert main_window.ui.text == ['', 'a', 'ab']
     assert main_window.ui.cursor == [0, 1, 2]
+
+
+def test_zero_gap_replay_limits_gui_work_and_stops_a_blocked_producer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    window = FakeApp()
+    app = App(gui=True, text=[CharPress('a') for _ in range(10_000)])
+    app.__dict__['main_window'] = window
+    window.is_replaying = True
+    played: list[CharPress] = []
+    monkeypatch.setattr(App, 'play_char', lambda _, c: played.append(c))
+    filled = Event()
+    threads: list[Thread] = []
+
+    def start(self: Sequencer) -> None:
+        def produce() -> None:
+            for i, press in enumerate(self.char_presses):
+                if i == INPUT_QUEUE_CAPACITY:
+                    filled.set()
+                self.callback(press)
+                if self.stop_event.is_set():
+                    return
+
+        threads.append(Thread(target=produce, daemon=True))
+        threads[0].start()
+
+    monkeypatch.setattr(Sequencer, 'start', start)
+    app.on_replay()
+    assert filled.wait(5)
+    assert len(window.after_calls) == 1
+    _, _, deliver, args = window.after_calls.pop()
+    deliver(*args)
+    assert len(played) == INPUT_EVENTS_PER_TICK
+    assert len(window.after_calls) == 1
+    window.is_replaying = False
+    app.on_replay()
+    threads[0].join(1)
+    assert not threads[0].is_alive()
+    _, _, deliver, args = window.after_calls.pop()
+    deliver(*args)
+    assert len(played) == INPUT_EVENTS_PER_TICK
 
 
 def test_replay_dispatches_playback_to_gui_and_ignores_stopped_events(
@@ -542,9 +659,10 @@ def test_replay_dispatches_playback_to_gui_and_ignores_stopped_events(
     assert played == [press]
 
 
+@pytest.mark.parametrize('release', [True, False])
 @pytest.mark.parametrize('loop_boundary', [False, True])
 def test_replay_releases_midi_notes_on_stop_or_loop(
-    monkeypatch: pytest.MonkeyPatch, loop_boundary: bool
+    monkeypatch: pytest.MonkeyPatch, loop_boundary: bool, release: bool
 ) -> None:
     sent: list[mido.Message] = []
 
@@ -560,6 +678,9 @@ def test_replay_releases_midi_notes_on_stop_or_loop(
 
         def start(self) -> None:
             self.callback(self.press)
+            self.callback(self.press)
+            if release:
+                self.callback(CharPress('a', False))
 
         def stop(self) -> None:
             pass
@@ -578,8 +699,9 @@ def test_replay_releases_midi_notes_on_stop_or_loop(
     app.midi.output.__dict__['port'] = Port()
 
     app.on_replay()
-    _, _, deliver, args = window.after_calls.pop()
-    deliver(*args)
+    while window.after_calls:
+        _, _, deliver, args = window.after_calls.pop(0)
+        deliver(*args)
     if loop_boundary:
         app.key_recorder.finish_replay(app)
     window.is_replaying = False
@@ -588,6 +710,8 @@ def test_replay_releases_midi_notes_on_stop_or_loop(
 
     assert [(m.channel, m.note, m.velocity) for m in sent] == [
         (2, 22, 64),
+        (2, 22, 64),
+        (2, 22, 0),
         (2, 22, 0),
     ]
 
@@ -764,6 +888,21 @@ def test_speech_preparation_serves_latest_request_with_one_worker(monkeypatch) -
     assert rendered == ['A', 'B']
     assert delivered == [None]
     assert not jobs
+
+
+def test_speech_callback_failure_does_not_strand_queued_replay() -> None:
+    preparation = PreparedSpeech()
+    request = SpeechRequest(
+        phrases=[], sample_rate=48_000, level=1, speed=1, voice=None
+    )
+    delivered = Event()
+
+    def fail(sound: object, error: str | None) -> None:
+        preparation.prepare(request, lambda *_: delivered.set())
+        raise RuntimeError('window closed')
+
+    preparation.prepare(request, fail)
+    assert delivered.wait(5)
 
 
 def test_speech_phrases_split_on_punctuation_and_align_to_note_starts() -> None:
@@ -943,6 +1082,9 @@ def test_on_char_ignores_input_with_control_panel_focus():
 def test_focus_loss_releases_local_key_without_suppressing_global_release(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QKeyEvent
+
     midi_events: list[tuple[int, bool]] = []
     monkeypatch.setattr(
         MidiOut,
@@ -1213,6 +1355,38 @@ def test_silent_cli_can_play_midi_without_opening_audio(monkeypatch) -> None:
     app.run_cli()
     assert sent == [True, False]
     assert 'player' not in app.__dict__
+
+
+def test_interrupted_cli_releases_midi_on_original_port(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sent: list[mido.Message] = []
+
+    class Port:
+        send = sent.append
+
+    app = App(
+        silent=True, text=[CharPress('a')], midi=Midi(output=MidiOut(enable=True))
+    )
+    app.midi.output.__dict__['port'] = Port()
+
+    def interrupt(self: Sequencer) -> None:
+        self.callback(self.char_presses[0])
+        app.midi.output.channel = 2
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(Sequencer, 'run', interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        app.run_cli()
+    assert [(m.channel, m.velocity) for m in sent] == [(0, 64), (0, 0)]
+
+
+def test_midi_export_closes_missing_releases_at_last_tick(tmp_path: Path) -> None:
+    path = tmp_path / 'open.mid'
+    app = App(output=path, text=[CharPress('a'), CharPress('a', time=50)])
+    app.run_cli()
+    notes = [m for m in mido.MidiFile(path).tracks[0] if m.type == 'note_on']
+    assert [(m.time, m.velocity) for m in notes] == [(0, 64), (50, 64), (0, 0), (0, 0)]
 
 
 def test_output_forces_cli_mode() -> None:

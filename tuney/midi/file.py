@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import Counter
 from pathlib import Path
 
 import mido
@@ -27,10 +28,18 @@ def write_midi_file(
         track.append(midi.message('program_change', program=midi.program))
     track.append(midi.message('control_change', control=7, value=midi.volume))
     previous = 0
+    active: Counter[int] = Counter()
     for frame, note in events:
         tick = max(0, round(frame))
-        track.append(_midi_file_message(midi, note, tick - previous))
+        message = _midi_file_message(midi, note, tick - previous)
+        track.append(message)
+        if message.type == 'note_on' and message.velocity > 0:
+            active[message.note] += 1
+        elif active[message.note]:
+            active[message.note] -= 1
         previous = tick
+    for pitch in active.elements():
+        track.append(midi.message('note_on', note=pitch, time=0, velocity=0))
     file.save(str(path))
 
 

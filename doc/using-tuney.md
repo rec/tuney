@@ -159,8 +159,14 @@ MIDI input plays notes directly without adding recorded text. MIDI output can se
 events, program and volume changes, and a MIDI Tuning Standard dump when
 configured.
 
-MIDI input channel `omni` accepts every channel. For MIDI output, the same
-stored value uses channel 1; it does not broadcast to every channel.
+MIDI input channel `omni` accepts every channel. A pitch held on multiple
+channels sounds until the last channel releases it. Tuney subtracts the
+MIDI output offset from incoming notes even when output is disabled.
+Changing the offset affects new presses only. For MIDI output, `omni`
+uses channel 1.
+
+If a note has no release time, MIDI file export ends it at the last event
+in the performance. Give the final note a duration to hear its full length.
 
 ## Save and share settings
 

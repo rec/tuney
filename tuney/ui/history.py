@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from collections.abc import Generator
 from contextlib import contextmanager
-from copy import deepcopy
 from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, Field
@@ -161,7 +160,6 @@ class History:
             start_time=recorder.start_time,
             time_offset=recorder.time_offset,
             insert_time=recorder.insert_time,
-            replay_text=recorder.replay_text,
         )
 
     @contextmanager
@@ -192,8 +190,15 @@ class History:
         self.restore(HistoryState(tuney=data))
 
     def state(self) -> HistoryState:
+        data = self.main_window.app.dump_data()
+        if 'text' in data:
+            for stack in (self.undo_stack, self.redo_stack):
+                if stack and isinstance(previous := stack[-1], HistoryState):
+                    if data['text'] == previous.tuney.get('text'):
+                        data['text'] = previous.tuney['text']
+                        break
         return HistoryState(
-            tuney=deepcopy(self.main_window.app.dump_data()),
+            tuney=data,
             key_recorder=self.recorder_state(),
             loop=self.loop_state,
         )
@@ -267,4 +272,3 @@ class History:
         current.start_time = recorder.start_time
         current.time_offset = recorder.time_offset
         current.insert_time = recorder.insert_time
-        current.replay_text = recorder.replay_text

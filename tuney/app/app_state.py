@@ -94,7 +94,7 @@ class AppState(AppRuntime):
             }
         )
         self.close_player()
-        self.clear_cached_values()
+        self.__dict__.pop('note_labels', None)
         if self.gui:
             self.main_window.ui.rebuild_control_panel()
             self.main_window.ui.rebuild_note_grid()
@@ -165,11 +165,35 @@ class AppState(AppRuntime):
         instrument('restore data end')
 
     def _apply_validated(self, validated: AppState) -> None:
+        listener = self.__dict__.get('midi_listener')
+        rebind = listener is not None and self.midi.input != validated.midi.input
+        background_changed = self.run_in_background != validated.run_in_background
+        if rebind:
+            listener.close()
+        if self.midi.output == validated.midi.output:
+            validated.midi.output = self.midi.output
+        else:
+            self.key_recorder.release_replay_midi()
+            self.midi.output.close()
         self.close_player()
         for field in type(self).model_fields:
             setattr(self, field, getattr(validated, field))
         self.clear_cached_values()
+        if listener is not None:
+            listener.midi = self.midi
+            if rebind:
+                listener.start()
+                if 'main_window' in self.__dict__:
+                    self.main_window.sync_midi_device_monitor()
+        if background_changed and 'main_window' in self.__dict__:
+            self.sync_background_listener()
         self.send_midi_tuning_dump()
+
+    def sync_background_listener(self) -> None:
+        if self.run_in_background:
+            self.keyboard_listener.start()
+        elif listener := self.__dict__.pop('keyboard_listener', None):
+            listener.stop()
 
     def dump_data(self) -> dict[str, object]:
         data = units.authored_dump(self)
@@ -187,6 +211,7 @@ class AppState(AppRuntime):
         keep = {
             'main_window',
             'keyboard_listener',
+            'midi_listener',
             'key_recorder',
             'audio_recorder',
         }
