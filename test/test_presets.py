@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 
 from tuney.app.app import App
@@ -42,6 +44,27 @@ def test_section_presets_use_double_suffix(monkeypatch, tmp_path) -> None:
         'midi-controller',
         'white-notes',
     ]
+
+
+@pytest.mark.parametrize('section', ['scale', 'tuning'])
+def test_performance_edits_leave_section_files_alone(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, section: str
+) -> None:
+    monkeypatch.setattr(preset, 'USER_PRESETS', tmp_path)
+    name = f'choir.{section}'
+    path = tmp_path / f'{name}.toml'
+    path.write_bytes(b'original')
+    (tmp_path / f'{name}.json').write_text('{}')
+    for candidate in (name, name.upper()):
+        with pytest.raises(ValueError, match='reserved'):
+            preset.write_preset(candidate, {})
+    before = preset.user_preset_snapshot([name])
+    assert list(before) == [f'{name}.json']
+    preset.delete_presets([name])
+    assert path.read_bytes() == b'original'
+    preset.restore_user_preset_snapshot(before, preset.user_preset_snapshot([name]))
+    assert preset.read_preset(name) == {}
+    assert path.read_bytes() == b'original'
 
 
 def test_preset_rejects_text_data(monkeypatch, tmp_path) -> None:

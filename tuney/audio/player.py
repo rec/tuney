@@ -238,9 +238,12 @@ class Player(BaseModel, frozen=True):
 
     def stop_recording(self) -> None:
         instrument('player stop recording')
-        recorder, self.engine.recorder = self.engine.recorder, None
-        if recorder:
-            recorder.close()
+        if recorder := self.engine.recorder:
+            try:
+                recorder.close()
+            finally:
+                if not recorder.worker.is_alive():
+                    self.engine.recorder = None
 
     def on_note(self, note_number: NoteNumber, is_press: bool) -> bool:
         trace('player note', note=note_number, is_press=is_press)

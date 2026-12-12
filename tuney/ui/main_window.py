@@ -273,6 +273,12 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def closeEvent(self, event: QtGui.QCloseEvent) -> None:
         instrument('close event start')
+        if (
+            self.app.audio_recorder.path is not None
+            and not self.ui.transport.confirm_close()
+        ):
+            event.ignore()
+            return
         self.is_replaying = False
         if self.export_dialog is not None:
             try:

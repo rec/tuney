@@ -111,7 +111,7 @@ def test_failed_recording_save_preserves_recording_and_destination(
     soundfile.write(destination, np.zeros(48_000), 48_000)
     original = destination.read_bytes()
     recording = source.read_bytes()
-    recorder = AudioRecorder(path=source, started=True)
+    recorder = AudioRecorder(path=source)
 
     def fail(source: Path, output: Path) -> None:
         soundfile.write(output, np.ones(48_000), 48_000)
@@ -148,7 +148,6 @@ def test_failed_recording_start_cannot_be_saved(
     assert not destination.exists()
     assert recorder.path is None
     assert recorder.comment is None
-    assert not recorder.started
     assert list(tmp_path.iterdir()) == []
 
 

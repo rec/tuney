@@ -63,6 +63,21 @@ def test_text_edits_interleave_with_settings_and_restore_recorder_timing() -> No
     assert window.app.max_gap == 2
 
 
+def test_invalid_paste_preserves_redo(monkeypatch: pytest.MonkeyPatch) -> None:
+    window = HistoryApp()
+    window.history.checkpoint_undo()
+    window.app.max_gap = 2
+    window.history.undo()
+    window.qt_app = SimpleNamespace(
+        clipboard=lambda: SimpleNamespace(text=lambda: 'max_gap = "bad"')
+    )
+    monkeypatch.setattr(QMessageBox, 'critical', lambda *args: None)
+    file_commands.on_paste_into_state(window)
+    assert not window.history.undo_stack
+    window.history.redo()
+    assert window.app.max_gap == 2
+
+
 def test_unchanged_text_can_still_undo_recorder_reset() -> None:
     window = HistoryApp()
     window.app.key_recorder.time_offset = 250

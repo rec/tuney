@@ -684,7 +684,7 @@ def _add_option_control(
     _bind_control(menu, data, name)
 
     def command(raw: str) -> None:
-        if type(data).__name__ == 'Tuney' and name == 'preset' and raw:
+        if name == 'preset' and raw and data is _control_panel(parent).app:
             _checkpoint_undo(parent)
             state = _control_panel(parent).app
             assert state is not None
@@ -714,8 +714,7 @@ def _set_app_tuning(app: App, tuning: Tuning | Ratios) -> None:
     for field in type(app.tuning).model_fields:
         setattr(app.tuning, field, getattr(validated, field))
     _clear_cached_values(app.tuning)
-    if (player := app.__dict__.pop('player', None)) is not None:
-        player.close()
+    app.close_player()
 
 
 def _control_panel(parent: object) -> ControlPanel:
@@ -836,8 +835,8 @@ def _add_entry_control(
     if _can_use_spin_control(annotation, value):
         _add_spin_control(parent, data, name, value)
         return
-    if name == 'alphabet' and value in (None, '') and hasattr(data, 'alphabet_'):
-        value = data.alphabet_
+    if name == 'alphabet' and value in (None, '') and isinstance(data, Mapper):
+        value = data.effective_alphabet
     text = control_panel_metadata._entry_text(data, name, value, annotation)
 
     frame, layout, _ = _add_labeled_control_frame(parent, name)
@@ -1065,6 +1064,8 @@ def _set_model_value(
         raise ValueError('No tuning ratios configured')
     if parent is not None and old_value != validated_value:
         _checkpoint_undo(parent)
+        if isinstance(data, Device) and (app := _control_panel(parent).app) is not None:
+            app.pause_capture()
     setattr(data, name, validated_value)
     if isinstance(data, MidiOut) and name == 'program' and old_value != validated_value:
         if 'port' in data.__dict__:
@@ -1091,20 +1092,20 @@ def _set_model_value(
 
 def _checkpoint_undo(parent: QtWidgets.QWidget) -> None:
     control_panel = _control_panel(parent)
-    if type(control_panel.data).__name__ == 'Tuney':
-        assert control_panel.app is not None
+    if control_panel.app is not None and control_panel.data is control_panel.app:
         control_panel.app.main_window.history.checkpoint_undo()
 
 
 def _prepare_speech_if_changed(
     parent: QtWidgets.QWidget, data: BaseModel, name: str
 ) -> None:
-    if type(data).__name__ != 'App' or name not in SPEECH_FIELDS:
+    if name not in SPEECH_FIELDS:
         return
     control_panel = _control_panel(parent)
     app = control_panel.app
     if (
-        app is not None
+        app is data
+        and app is not None
         and app.use_speech
         and app.main_window.is_replaying
         and app.main_window.history.loop_replay

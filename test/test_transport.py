@@ -1,7 +1,9 @@
 import pytest
+from PySide6.QtWidgets import QMessageBox, QWidget
 
-from tuney.ui.state import Action, State
-from tuney.ui.transport import Transport, _ready_state, _record_state
+from test.app_helpers import ensure_qt_app
+from tuney.ui.state import Action, State, StateChange
+from tuney.ui.transport import Transport, _record_state
 
 
 @pytest.mark.parametrize(
@@ -16,18 +18,36 @@ def test_record_button_changes_transport_state(state: State, expected: State) ->
     assert _record_state(state) == expected
 
 
-@pytest.mark.parametrize(
-    ('state', 'expected'),
-    [
-        (State.ready, State.ready),
-        (State.recording, State.ready),
-        (State.paused, State.ready),
-    ],
-)
-def test_stop_and_clear_buttons_change_transport_state(
-    state: State, expected: State
+def test_exit_cancel_and_failed_save_keep_take_available(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    assert _ready_state(state) == expected
+    ensure_qt_app()
+    parent = QWidget()
+    choices = iter(
+        [
+            QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Save,
+            QMessageBox.StandardButton.Discard,
+        ]
+    )
+    monkeypatch.setattr(QMessageBox, 'question', lambda *args: next(choices))
+    errors: list[str] = []
+    monkeypatch.setattr(QMessageBox, 'critical', lambda *args: errors.append(args[-1]))
+
+    def handle(change: StateChange) -> bool:
+        if change.action == Action.save:
+            raise OSError('disk full')
+        return True
+
+    transport = Transport(parent, handle, lambda: 1.0)
+    transport.record.click()
+    assert not transport.confirm_close()
+    assert transport.state == State.recording
+    assert not transport.confirm_close()
+    assert errors == ['disk full']
+    assert transport.state == State.paused
+    assert transport.confirm_close()
+    assert transport.state == State.ready
 
 
 def test_stop_button_pauses_without_saving() -> None:

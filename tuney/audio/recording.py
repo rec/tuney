@@ -40,18 +40,15 @@ class Recording:
 
     def close(self) -> None:
         with self.lock:
-            if not self.accepting:
-                return
             self.accepting = False
         self.stopping.set()
         self.worker.join(RECORDING_CLOSE_TIMEOUT_SECONDS)
         if self.worker.is_alive():
-            self._writer_error = TimeoutError(
+            raise TimeoutError(
                 'Recording writer did not stop within '
                 f'{RECORDING_CLOSE_TIMEOUT_SECONDS:g} seconds; '
                 'recording may be incomplete'
             )
-            raise self._writer_error
         if (error := self.error) is not None:
             raise error
 
@@ -61,7 +58,8 @@ class Recording:
                 try:
                     block = self.blocks.get(timeout=0.1)
                 except Empty:
-                    if self.stopping.is_set():
+                    # Once stopping is set no producer can enqueue another block.
+                    if self.stopping.is_set() and self.blocks.empty():
                         break
                     continue
                 if self._writer_error is None:

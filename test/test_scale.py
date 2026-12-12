@@ -4,6 +4,8 @@ from ufor.accidentals import Accidentals
 from test import twelve_tet
 from tuney.scale.nearest_note import nearest_note
 from tuney.scale.scale import Scale
+from tuney.scale.table import Table
+from tuney.scale.tuning import Tuning, TuningSource
 
 
 def test_flat_sharp():
@@ -151,3 +153,15 @@ def test_nearest_note():
     actual = [nearest_note(twelve_tet.tuning, i) for i in range(400, 500, 20)]
     expected = [(67, 68), (68, 69), 69, (69, 70), (70, 71)]
     assert actual == expected
+
+
+def test_nearest_note_checks_endpoints_and_one_table_period() -> None:
+    tuning = Tuning()
+    for note in (0, -64, 64):
+        assert nearest_note(tuning, float(tuning(note))) == note
+    tuning = Tuning(type=TuningSource.table, table=Table(text='440'))
+    assert nearest_note(tuning, 440) == tuning.root_note
+    with pytest.raises(ValueError, match='outside'):
+        nearest_note(tuning, 450)
+    tuning.table = Table(text='440; 660; 550')
+    assert nearest_note(tuning, 600) == (71, 70)

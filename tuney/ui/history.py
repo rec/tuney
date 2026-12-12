@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from copy import deepcopy
 from typing import TYPE_CHECKING
@@ -11,7 +11,6 @@ from reccy.configuration.units import Seconds
 from reccy.configuration.update import validated_update
 
 from ..app.key_recorder import KeyRecorder
-from ..audio.player import Player
 from ..presets.preset import restore_user_preset_snapshot, user_preset_snapshot
 from ..time.char_press import CharPress
 
@@ -117,7 +116,7 @@ class History:
     @contextmanager
     def text_edit(
         self, index: int = 0, recorder: KeyRecorder | None = None
-    ) -> Iterator[None]:
+    ) -> Generator[None]:
         app = self.main_window.app
         before = [c.model_copy(deep=True) for c in app.char_presses[index:]]
         recorder = recorder if recorder is not None else self.recorder_state()
@@ -166,7 +165,7 @@ class History:
         )
 
     @contextmanager
-    def preset_edit(self, names: list[str]) -> Iterator[None]:
+    def preset_edit(self, names: list[str]) -> Generator[None]:
         state = self.state()
         before = user_preset_snapshot(names)
         try:
@@ -227,8 +226,7 @@ class History:
         if isinstance(state, TextEdit):
             app = self.main_window.app
             try:
-                if isinstance(player := app.__dict__.get('player'), Player):
-                    player.close()
+                app.close_player()
             except (OSError, ValueError) as error:
                 QMessageBox.critical(self.main_window, 'Undo/Redo', str(error))
                 return

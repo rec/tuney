@@ -52,7 +52,9 @@ def on_key_event(main_window: MainWindow, event: QKeyEvent, is_press: bool) -> b
         event.ignore()
         return False
     key = event.key()
-    if _handle_text_shortcut(main_window, event, is_press):
+    if (is_press or key not in main_window._key_chars) and _handle_text_shortcut(
+        main_window, event, is_press
+    ):
         return True
     if is_press:
         modifiers = event.modifiers()

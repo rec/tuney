@@ -85,10 +85,10 @@ def update_export_tuning_action(main_window: MainWindow) -> None:
 
 
 def export_tuning_source(tuning: Tuning) -> Computed | Ratios | None:
-    match tuning.type:
+    match tuning.type or TuningSource.computed:
         case TuningSource.computed:
             return tuning.computed
         case TuningSource.ratios:
             return tuning.ratios
-        case TuningSource.table | None:
+        case TuningSource.table:
             return None

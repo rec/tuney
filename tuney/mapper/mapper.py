@@ -24,15 +24,22 @@ def centered_note_number(index: int, span: int, offset: int) -> int:
 
 
 def linear(m: Mapper) -> dict[str, int]:
-    def char_to_number(index: int, c: str) -> int:
-        span = m.length or len(m.alphabet_)
+    alphabet = m.effective_alphabet
+    keys = (
+        list(alphabet)
+        if m.case_sensitive
+        else list(dict.fromkeys(c.lower() for c in alphabet))
+    )
+    span = m.length or len(keys)
+
+    def note_for_index(index: int) -> int:
         if m.invert:
-            index = len(m.alphabet_) - index - 1
+            index = len(keys) - index - 1
         if m.length:
             index %= m.length
         return centered_note_number(index, span, m.offset)
 
-    return {a: char_to_number(i, a) for i, a in enumerate(m.alphabet_)}
+    return {a: note_for_index(i) for i, a in enumerate(keys)}
 
 
 class Map(NamedEnum):
@@ -118,7 +125,7 @@ class Mapper(BaseModel):
     )
 
     @cached_property
-    def alphabet_(self) -> str:
+    def effective_alphabet(self) -> str:
         return self.alphabet or (
             DEFAULT_ALPHABET if self.case_sensitive else ascii_lowercase
         )

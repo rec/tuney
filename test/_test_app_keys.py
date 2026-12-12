@@ -114,7 +114,7 @@ def test_qt_key_events() -> None:
     app = type('KeyApp', (), {})()
     app._key_chars = {}
     app.app = type('FakeApp', (), {'on_char': lambda self, c: chars.append(c)})()
-    key_events.time.time = iter([100.0, 100.25, 100.5, 100.75]).__next__
+    key_events.time.time = iter([100.0, 100.25, 100.5, 100.75, 101.0, 102.0]).__next__
 
     assert not MainWindow._on_key_event(app, key_event(Qt.Key.Key_CapsLock), True)
     assert not MainWindow._on_key_event(
@@ -127,12 +127,24 @@ def test_qt_key_events() -> None:
     )
     MainWindow._on_key_event(app, key_event(Qt.Key.Key_Backspace), True)
     MainWindow._on_key_event(app, key_event(Qt.Key.Key_Return), True)
+    MainWindow._on_key_event(app, key_event(Qt.Key.Key_C, 'c'), True)
+    MainWindow._on_key_event(
+        app,
+        key_event(
+            Qt.Key.Key_C,
+            modifiers=Qt.KeyboardModifier.ControlModifier,
+            event_type=QKeyEvent.Type.KeyRelease,
+        ),
+        False,
+    )
 
     assert chars == [
         CharPress('A', time=100.0),
         CharPress('A', False, time=100.25),
         CharPress('\b', time=100.5),
         CharPress('\n', time=100.75),
+        CharPress('c', time=101.0),
+        CharPress('c', False, time=102.0),
     ]
 
 
@@ -800,6 +812,7 @@ def test_app_imports_and_exports_tuning() -> None:
             self.enabled = enabled
 
     app.export_tuning_action = FakeAction()
+    app.app.tuning.type = None
     MainWindow._update_export_tuning_action(app)
     assert app.export_tuning_action.enabled
 

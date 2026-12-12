@@ -98,7 +98,8 @@ def _field_help(model: type[BaseModel], name: str) -> str | None:
     for field in result[1]:
         if field.intern_name == name:
             text = field.helptext
-            return text() if callable(text) else text
+            value = text() if callable(text) else text
+            return value if isinstance(value, str) else None
     return None
 
 

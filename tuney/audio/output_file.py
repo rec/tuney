@@ -26,6 +26,11 @@ class AudioFileWriter:
 
         if append:
             self.file = soundfile.SoundFile(path, mode='r+')
+            if self.file.samplerate != sample_rate or self.file.channels != channels:
+                self.file.close()
+                raise ValueError(
+                    'Save or clear the take before changing sample rate or channels'
+                )
             self.file.seek(0, soundfile.SEEK_END)
         else:
             self.file = soundfile.SoundFile(

@@ -185,8 +185,9 @@ def on_copy_from_state(main_window: MainWindow, *_: object) -> None:
 def on_paste_into_state(main_window: MainWindow, *_: object) -> None:
     instrument('ui paste into state')
     try:
-        main_window.history.checkpoint_undo()
-        main_window.app.restore_text(main_window.qt_app.clipboard().text())
+        main_window.app.restore_text(
+            main_window.qt_app.clipboard().text(), main_window.history.checkpoint_undo
+        )
     except (ValueError, ValidationError) as error:
         QMessageBox.critical(main_window, 'Paste into state', str(error))
         return

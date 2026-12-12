@@ -1,11 +1,39 @@
 # tuney code review
 
-Reviewed local main at `023976c` on 12 December 2026. All findings below are
-open. This was a static review of source, tests and user documentation. The
+Reviewed local main at `023976c` on 12 December 2026. The original findings
+follow the resolution log. This was a static review of source, tests and user documentation. The
 examples are proposed regression checks. No application, hardware or tests
 were run. I found no concrete lock cycle, native use-after-free, dangling
 pointer or out-of-bounds access. The liveness and resource risks I found
 involve worker ownership, unbounded waits, retained data and queued work.
+
+## Resolution log
+
+- **1, 26** Reserved section paths are excluded from performance writes,
+  deletes and snapshots. Discovery uses a shared ordered scan. Both section
+  types and colliding JSON names are covered by preset tests.
+- **2, 3, 15** The writer drains after shutdown, timed-out closes retain
+  ownership and resume checks the WAV header. Recording tests force the
+  timeout interleaving and verify recovery after a stalled write.
+- **4, 16, 25** Settings replacement and undo pause capture before closing
+  the player. A failed save leaves the take paused. Exit offers Save,
+  Discard and Cancel. Presets reuse the state restoration path.
+- **5** The bound desktop model drives selector and undo handling.
+  The panel test selects ambient-text and undoes its gain change.
+- **6** Integer conversion clips, rounds and biases at the device boundary.
+  The WAV tests check all four formats against the floating recording.
+- **10, 18** Tracked key releases precede shortcut handling. Clipboard
+  state validates before taking a checkpoint, preserving redo on failure.
+- **19, 28** Case-insensitive maps retain each normalized key's first
+  position. Renamed effective_alphabet and note_for_index. Recording uses
+  the presence of the take itself to decide whether to append.
+- **20, 21** Nearest-note lookup checks endpoints and searches finite
+  tables once, rejecting out-of-range values. Export treats an unset
+  tuning type as computed, matching playback.
+- **29** Removed the redundant ready-state function and the unused Loop
+  class after checking the repository and sibling Python projects.
+- **30–33** Updated the guide, documentation home, octave help and
+  generated schema examples to match audio, MIDI and CLI behavior.
 
 ## Fix first
 

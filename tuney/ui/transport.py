@@ -4,7 +4,7 @@ from collections.abc import Callable
 
 from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import QHBoxLayout, QPushButton, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QMessageBox, QPushButton, QWidget
 
 from .state import Action, State, StateChange
 from .theme import transport_hover_style, widget_theme
@@ -77,16 +77,44 @@ class Transport(QWidget):
         self._set_state(State.paused, Action.stop)
 
     def _on_save(self) -> None:
-        self._set_state(_ready_state(self.state), Action.save)
+        self._set_state(State.ready, Action.save)
 
     def _on_clear(self) -> None:
-        self._set_state(_ready_state(self.state), Action.clear)
+        self._set_state(State.ready, Action.clear)
+
+    def pause_capture(self) -> None:
+        if self.state == State.recording:
+            self._on_stop()
+
+    def confirm_close(self) -> bool:
+        if self.state == State.ready:
+            return True
+        button = QMessageBox.StandardButton
+        choice = QMessageBox.question(
+            self,
+            'Unsaved recording',
+            'Save the recording before quitting?',
+            button.Save | button.Discard | button.Cancel,
+            button.Cancel,
+        )
+        if choice == button.Save:
+            self._on_save()
+        elif choice == button.Discard:
+            self._on_clear()
+        return self.state == State.ready
 
     def _set_state(self, state: State, action: Action) -> None:
         if state == self.state:
             return
         change = StateChange(old_state=self.state, state=state, action=action)
-        if not self.callback(change):
+        try:
+            if not self.callback(change):
+                return
+        except (OSError, RuntimeError, ValueError) as error:
+            if self.state == State.recording:
+                self._state = State.paused
+                self._configure_buttons()
+            QMessageBox.critical(self, 'Recording failed', str(error))
             return
         self._state = state
         self._configure_buttons()
@@ -144,10 +172,6 @@ def _button(icon: QIcon, callback: Callable[[], None]) -> QPushButton:
 
 def _record_state(state: State) -> State:
     return State.paused if state == State.recording else State.recording
-
-
-def _ready_state(state: State) -> State:
-    return State.ready if state != State.ready else state
 
 
 def _circle(color: str) -> QIcon:

@@ -34,10 +34,7 @@ class Computed(BaseModel):
         Numeric(column=2, row=0, min=1, width=3),
     ] = Field(12, gt=0)
 
-    #: Frequency change between octaves. For the default "power" pitch_to_frequency
-    #: the change is a ratio, so if it's 2, each octave is twice the frequency of the
-    #: last; for "linear", it's a difference, so if it's 100, each octave would be
-    #: 100Hz greater in frequency than the previous.
+    #: Frequency multiplier per octave. A value of 2 doubles the frequency.
     octave_ratio: Annotated[
         float,
         tyro_option('-J'),

@@ -24,7 +24,6 @@ from tuney.audio.engine import (
     Configure,
     PlaySpeech,
     StopAll,
-    Stream,
 )
 from tuney.audio.mixer import Mixer, NotePress
 from tuney.audio.oscillator import Oscillator
@@ -262,14 +261,28 @@ def test_engine_master_gain_scales_output() -> None:
     np.testing.assert_allclose(out, unscaled * 0.25)
 
 
-def test_engine_master_gain_accepts_integer_output_buffer() -> None:
-    engine = AudioEngine(mixer=_mixer(), master_gain=0.25)
-    engine.submit(NotePress(0))
-    out = np.zeros((128, 1), dtype=np.int16)
-
+@pytest.mark.parametrize('dtype', ['int8', 'uint8', 'int16', 'int32'])
+def test_integer_output_scales_and_clips_without_changing_recording(
+    tmp_path: Path, dtype: str
+) -> None:
+    path = tmp_path / 'recorded.wav'
+    engine = AudioEngine(mixer=_mixer(), master_gain=0.5)
+    samples = np.resize(np.array([-3.0, -1.0, 0.0, 1.0, 3.0]), (48_000, 1))
+    engine.speech = SpeechPlayback(
+        segments=[SpeechSegment(start=0, data=samples)], level=1
+    )
+    engine.recorder = Recording(AudioFileWriter(path, 48_000, 1))
+    out = np.empty(samples.shape, dtype=dtype)
     engine.callback(out, len(out), 0.0, None)
-
-    assert out.dtype == np.int16
+    engine.recorder.close()
+    limits = np.iinfo(dtype)
+    zero = 128 if dtype == 'uint8' else 0
+    half = 1 << (limits.bits - 2)
+    expected = [limits.min, zero - half, zero, zero + half, limits.max]
+    np.testing.assert_array_equal(out, np.resize(expected, out.shape))
+    audio, rate = soundfile.read(path, always_2d=True)
+    assert rate == 48_000
+    np.testing.assert_allclose(audio, np.clip(samples / 2, -1, 1), atol=1 / 32768)
 
 
 def test_test_sheet_renders_preset_sections(monkeypatch, tmp_path) -> None:
@@ -383,7 +396,7 @@ def test_configure_sets_synchronized_oscillators() -> None:
     assert engine.mixer.synchronize_oscillators
 
 
-class _EngineStream(Stream):
+class _EngineStream:
     instances: list['_EngineStream'] = []
 
     def __init__(self, callback: Callable[..., None], **_: object) -> None:

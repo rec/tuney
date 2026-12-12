@@ -31,9 +31,14 @@ COMMANDS_PER_CALLBACK = 32
 
 @runtime_checkable
 class Stream(Protocol):
-    active: bool
-    samplerate: float | int
-    channels: int
+    @property
+    def active(self) -> bool: ...
+
+    @property
+    def samplerate(self) -> float | int: ...
+
+    @property
+    def channels(self) -> int: ...
 
     def start(self) -> None: ...
 
@@ -315,9 +320,17 @@ class AudioEngine(BaseModel):
                 if self.speech.complete:
                     self.speech = None
             mixed *= self.master_gain
-            out[:] = mixed.astype(out.dtype, copy=False)
             if (recorder := self.recorder) is not None:
-                recorder.write(out)
+                recorder.write(mixed)
+            if out.dtype.kind in 'iu':
+                limits = np.iinfo(out.dtype)
+                midpoint = 1 << (limits.bits - 1)
+                mixed *= midpoint
+                np.rint(mixed, out=mixed)
+                if out.dtype.kind == 'u':
+                    mixed += midpoint
+                np.clip(mixed, limits.min, limits.max, out=mixed)
+            out[:] = mixed
             self.last_callback_at = monotonic()
             if self.stop_when_silent and not self.mixer.voices and self.speech is None:
                 self.playback_complete.set()

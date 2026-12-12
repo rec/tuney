@@ -41,18 +41,7 @@ def read_file(path: Path) -> dict[str, object]:
 
 
 def preset_names() -> list[str]:
-    names: list[str] = []
-    for directory in [USER_PRESETS, BUILTIN_PRESETS]:
-        if not directory.exists():
-            continue
-        for path in sorted(directory.iterdir()):
-            if (
-                path.suffix in PRESET_SUFFIXES
-                and not _is_section_preset_path(path)
-                and path.stem not in names
-            ):
-                names.append(path.stem)
-    return names
+    return _preset_names(USER_PRESETS, BUILTIN_PRESETS)
 
 
 def section_preset_names(section: str) -> list[str]:
@@ -183,12 +172,16 @@ def _section_preset_path(section: str, name: str) -> Path:
 
 def _user_preset_path(name: str) -> Path:
     _validate_preset_name(name)
-    return USER_PRESETS / f'{name}.toml'
+    path = USER_PRESETS / f'{name}.toml'
+    if _is_section_preset_path(path):
+        raise ValueError(f'Name reserved for section presets: {name}')
+    return path
 
 
 def _user_preset_paths(name: str) -> list[Path]:
     _validate_preset_name(name)
-    return [USER_PRESETS / f'{name}{suffix}' for suffix in PRESET_SUFFIXES]
+    paths = [USER_PRESETS / f'{name}{s}' for s in PRESET_SUFFIXES]
+    return [p for p in paths if not _is_section_preset_path(p)]
 
 
 def _replace_preset_file(path: Path, data: bytes | None) -> None:
@@ -211,23 +204,23 @@ def _validate_section(section: str) -> None:
         raise ValueError(f'Unknown preset section {section}')
 
 
-def _preset_names(directory: Path) -> list[str]:
-    if not directory.exists():
-        return []
-    names: list[str] = []
-    for path in sorted(directory.iterdir()):
-        if (
-            path.suffix in PRESET_SUFFIXES
-            and not _is_section_preset_path(path)
-            and path.stem not in names
-        ):
-            names.append(path.stem)
-    return names
+def _preset_names(*directories: Path) -> list[str]:
+    return list(
+        dict.fromkeys(
+            p.stem
+            for d in directories
+            if d.is_dir()
+            for p in sorted(d.iterdir())
+            if p.suffix in PRESET_SUFFIXES
+            and p.is_file()
+            and not _is_section_preset_path(p)
+        )
+    )
 
 
 def _is_section_preset_path(path: Path) -> bool:
     return any(
-        path.name.endswith(f'.{section}{SECTION_PRESET_SUFFIX}')
+        path.name.casefold().endswith(f'.{section}{SECTION_PRESET_SUFFIX}')
         for section in SECTION_PRESETS
     )
 

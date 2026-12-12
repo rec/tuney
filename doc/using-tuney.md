@@ -69,6 +69,12 @@ dark mode, advanced controls, and recorded text timings.
 Copying and pasting text within Tuney preserves recorded press/release timing.
 Plain text from another application uses the current text timing settings.
 
+Press **Record** to capture live audio. **Stop** pauses the take. Press
+**Record** again to append audio, **Save** to keep a WAV file or **Clear**
+to discard it. Save before switching to a different sample rate or channel
+count. If a settings change pauses recording, check the record light before
+you continue playing.
+
 Use **File** to open a text file, save configuration, save a preset,
 import or export a Scala tuning, and save the current text as audio. Tuney
 autosaves the GUI configuration, text, loop state, and window position. That
@@ -109,8 +115,10 @@ MIDI filenames (`.mid`, `.midi`, or `.smf`) export without live playback.
 For audio files, `--output` records live playback unless `--silent` is given.
 Use `--list-midi` to print available MIDI inputs and outputs as JSON.
 
-Every musical setting is available to both the GUI and the command line. Run
-`tuney --help` for the current option names and descriptions. Values with units
+Run `tuney --help` for the available command-line options. The GUI playback
+volume dial controls `sound.master_gain`, which is separate from audio gain.
+To set playback volume from the command line, put `master_gain` in the
+`[sound]` section of a TOML file and load it with `--config-file`. Values with units
 accept either Tuney's ordinary numeric unit or a unit string, for example:
 
 ```sh
@@ -119,14 +127,16 @@ tuney --max-gap 2s --root-frequency 440Hz "text"
 
 ## Shape the music
 
-The signal path is:
+The mapper assigns characters to note numbers. With case sensitivity off,
+the first occurrence of a letter sets its position, so `ABaC` maps like `abc`.
 
-```text
-text or key event -> character map -> scale -> tuning -> audio and MIDI
-```
+- **Audio** uses the scale and tuning to turn mapped notes into frequencies.
+- **MIDI** sends note numbers with the MIDI output offset. The receiving
+  instrument determines the pitch. To reproduce a custom tuning, enable
+  the tuning dump on an instrument that supports MIDI Tuning Standard or
+  configure the same tuning on the receiver.
 
-The mapper assigns characters to note numbers. The scale supplies note names;
-the tuning turns note numbers into frequencies. Choose a computed equal-division
+Choose a computed equal-division
 tuning, a ratio tuning, a finite frequency table, or a Scala tuning. A finite
 table has a fixed range, but Tuney wraps instrument keys before using it so
 typing remains playable.
@@ -173,8 +183,7 @@ data shape for hand-written configuration files.
 
 ## Packaged releases and problem reports
 
-Close older tuney processes before launching an updated version. Instance
-ownership now uses an OS lock; older PID-file claims do not coordinate with it.
+Close older versions of Tuney before launching an update.
 
 Release builds are attached to GitHub releases. Download the platform archive,
 extract it, and run the contained application without moving it out of its

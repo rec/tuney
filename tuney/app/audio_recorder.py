@@ -6,7 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 from shutil import copyfile
 
-from pydantic import BaseModel
+from pydantic import BaseModel, PrivateAttr
 from reccy.runtime.files import atomic_output
 
 from ..audio.player import Player
@@ -16,7 +16,7 @@ from .platform_info import instrument
 
 class AudioRecorder(BaseModel):
     path: Path | None = None
-    started: bool = False
+    _closing: Player | None = PrivateAttr(None)
     comment: Callable[[], str] | None = None
 
     def on_transport_state(
@@ -55,6 +55,7 @@ class AudioRecorder(BaseModel):
         self, player: Player, comment_factory: Callable[[], Callable[[], str]]
     ) -> None:
         instrument('audio recorder start', has_path=self.path is not None)
+        self._finish_close()
         is_new = self.path is None
         path = self.path or Path(tempfile.gettempdir()) / f'tuney-{uuid.uuid4()}.wav'
         comment = comment_factory() if is_new else self.comment
@@ -62,21 +63,27 @@ class AudioRecorder(BaseModel):
             path.touch()
         started = False
         try:
-            player.start_recording(path, comment, append=self.started)
+            player.start_recording(path, comment, append=not is_new)
             started = True
         finally:
             if is_new and not started:
                 path.unlink(missing_ok=True)
         self.path = path
         self.comment = comment
-        self.started = True
 
     def stop(self, player: Player) -> None:
         instrument('audio recorder stop')
-        player.stop_recording()
+        self._closing = player
+        self._finish_close()
+
+    def _finish_close(self) -> None:
+        if self._closing is not None:
+            self._closing.stop_recording()
+            self._closing = None
 
     def save(self, path: Path) -> None:
         instrument('audio recorder save', path=path)
+        self._finish_close()
         if self.path is None:
             return
         with atomic_output(path) as output:
@@ -86,11 +93,11 @@ class AudioRecorder(BaseModel):
 
     def clear(self) -> None:
         instrument('audio recorder clear')
+        self._finish_close()
         if self.path is not None:
             self.path.unlink(missing_ok=True)
         self._forget()
 
     def _forget(self) -> None:
         self.path = None
-        self.started = False
         self.comment = None

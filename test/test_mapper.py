@@ -57,7 +57,16 @@ def test_language_menu_names_include_flags() -> None:
 
 def test_mapper_uses_default_alphabet() -> None:
     assert Mapper().alphabet is None
-    assert Mapper().alphabet_ == 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
+    assert (
+        Mapper().effective_alphabet
+        == 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
+    )
+
+
+def test_case_insensitive_custom_alphabet_keeps_first_position() -> None:
+    mapper = Mapper(alphabet='ABaC', case_sensitive=False)
+    assert mapper.char_to_number == Mapper(alphabet='abc').char_to_number
+    assert mapper('A') == mapper('a') == 19
 
 
 def test_language_alphabet_respects_case_sensitive() -> None:
@@ -66,7 +75,7 @@ def test_language_alphabet_respects_case_sensitive() -> None:
         case_sensitive=False,
     )
 
-    assert mapper.alphabet_ == 'abcçdefgğhıijklmnoöprsştuüvyz'
+    assert mapper.effective_alphabet == 'abcçdefgğhıijklmnoöprsştuüvyz'
 
 
 def test_mapper_uses_lowercase_default_when_case_sensitive_is_false() -> None:
@@ -76,7 +85,7 @@ def test_mapper_uses_lowercase_default_when_case_sensitive_is_false() -> None:
     mapper = Mapper.model_validate(data)
 
     assert mapper.alphabet is None
-    assert mapper.alphabet_ == 'abcdefghijklmnopqrstuvwxyz'
+    assert mapper.effective_alphabet == 'abcdefghijklmnopqrstuvwxyz'
     assert mapper('a') == Mapper(case_sensitive=False)('a')
 
 

@@ -8,6 +8,7 @@ import tomlkit
 from pydantic import BaseModel, ValidationError
 from reccy.configuration import units
 
+from test._test_app_keys import HistoryApp
 from test.app_helpers import ensure_qt_app, stub_external_option_probes
 from tuney.app.app import App
 from tuney.app.global_config import GlobalConfig
@@ -889,6 +890,30 @@ def test_control_panel_rewraps_to_viewport_without_horizontal_scrollbar(
     assert panel.content.maximumWidth() == 220
     assert panel.content.currentWidget().minimumWidth() == 220
     assert panel.content.currentWidget().maximumWidth() == 220
+
+
+def test_desktop_preset_selection_applies_settings_and_can_be_undone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from PySide6.QtWidgets import QComboBox, QWidget
+
+    ensure_qt_app()
+    window = HistoryApp()
+    app = window.app
+    app.gui = True
+    app.__dict__['main_window'] = window
+    app.sound.gain = 0.25
+    parent = QWidget()
+    panel = control_panel.ControlPanel(parent, app, app=app)
+    monkeypatch.setattr(control_panel, '_after', lambda *args: None)
+    menu = next(
+        m for m in panel.findChildren(QComboBox) if m.findText('ambient-text') >= 0
+    )
+    menu.setCurrentText('ambient-text')
+    assert app.sound.gain == 0.5
+    window.history.undo()
+    assert app.sound.gain == 0.25
+    assert app.preset is None
 
 
 def test_control_panel_sections_show_section_presets() -> None:

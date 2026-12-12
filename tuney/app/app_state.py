@@ -4,6 +4,7 @@ import json
 import random
 import string
 import tomllib
+from collections.abc import Callable
 from contextlib import nullcontext
 from pathlib import Path
 
@@ -12,7 +13,6 @@ from reccy.configuration import units
 from reccy.runtime.files import atomic_output
 from ufor.accidentals import Accidentals
 
-from ..audio.player import Player
 from ..config.serialize import serialize
 from ..config.text_file import read_text_file
 from ..presets.preset import is_str_dict, merged_data, read_preset
@@ -22,6 +22,18 @@ from .platform_info import instrument
 
 
 class AppState(AppRuntime):
+    def pause_capture(self) -> None:
+        if (
+            window := self.__dict__.get('main_window')
+        ) is not None and self.audio_recorder.path is not None:
+            window.ui.transport.pause_capture()
+
+    def close_player(self) -> None:
+        if (player := self.__dict__.get('player')) is not None:
+            self.pause_capture()
+            player.close()
+            self.__dict__.pop('player')
+
     def clear(self) -> None:
         instrument('clear')
         main_window = self.__dict__.get('main_window')
@@ -81,8 +93,7 @@ class AppState(AppRuntime):
                 'root_note': rng.randint(48, 72),
             }
         )
-        if isinstance(player := self.__dict__.get('player'), Player):
-            player.close()
+        self.close_player()
         self.clear_cached_values()
         if self.gui:
             self.main_window.ui.rebuild_control_panel()
@@ -130,8 +141,13 @@ class AppState(AppRuntime):
     def dump_toml(self) -> str:
         return tomlkit.dumps(serialize(self.dump_data()))
 
-    def restore_text(self, text: str) -> None:
-        self.restore_data(_read_state_text(text))
+    def restore_text(
+        self, text: str, checkpoint: Callable[[], None] | None = None
+    ) -> None:
+        validated = type(self).model_validate(_read_state_text(text))
+        if checkpoint is not None:
+            checkpoint()
+        self._apply_validated(validated)
 
     def apply_preset(self, name: str) -> None:
         instrument('apply preset', name=name)
@@ -139,26 +155,21 @@ class AppState(AppRuntime):
         data = merged_data(
             units.revalidation_dump(self), read_preset(name), {'preset': name}
         )
-        validated = type(self).model_validate(data)
-        if isinstance(player := self.__dict__.get('player'), Player):
-            player.close()
-        for field in type(self).model_fields:
-            setattr(self, field, getattr(validated, field))
-        self.clear_cached_values()
+        self.restore_data(data)
         if char_presses is not None:
             self.__dict__['char_presses'] = char_presses
-        self.send_midi_tuning_dump()
 
     def restore_data(self, data: dict[str, object]) -> None:
         instrument('restore data start', keys=sorted(data))
-        validated = type(self).model_validate(data)
-        if isinstance(player := self.__dict__.get('player'), Player):
-            player.close()
+        self._apply_validated(type(self).model_validate(data))
+        instrument('restore data end')
+
+    def _apply_validated(self, validated: AppState) -> None:
+        self.close_player()
         for field in type(self).model_fields:
             setattr(self, field, getattr(validated, field))
         self.clear_cached_values()
         self.send_midi_tuning_dump()
-        instrument('restore data end')
 
     def dump_data(self) -> dict[str, object]:
         data = units.authored_dump(self)

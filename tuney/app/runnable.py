@@ -51,12 +51,3 @@ class Runnable(ABC):
         self._running = False
 
     _running: bool = False
-
-
-class Loop(Runnable):
-    def _run_started(self) -> None:
-        try:
-            while self._running:
-                self._run()
-        finally:
-            self.stop()
