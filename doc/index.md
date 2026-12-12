@@ -1,8 +1,17 @@
-# tuney
+# Tuney
 
-Turn text into music with [Tuney](using-tuney.md).
+Tuney turns text into music. Play notes as you type, replay a passage
+with your original rhythm, or turn a line of text into a WAV or MIDI file.
 
-- [Play and record in the graphical instrument](using-tuney.md#play-in-the-graphical-instrument)
-- [Play text or export audio and MIDI from the command line](using-tuney.md#use-the-command-line)
-- [Choose a tuning and set up MIDI](using-tuney.md#shape-the-music)
-- [Save and share settings](using-tuney.md#save-and-share-settings)
+```sh
+tuney "Hello, world"
+```
+
+## Guides
+
+- [Install Tuney and play your first notes](using-tuney.md)
+- [Record a live performance](recording.md)
+- [Export WAV or MIDI from the command line or Python](export.md)
+- [Change the tuning](tuning.md)
+- [Connect a MIDI keyboard or synthesizer](midi.md)
+- [Save and reuse settings](settings.md)

@@ -53,10 +53,8 @@ reviewed by a human.
 
 ## Documentation
 
-- [Using Tuney](doc/using-tuney.md) covers installation, the desktop instrument,
-  command-line rendering, settings, files, and support.
-- [Maintaining Tuney](doc/maintaining-tuney.md) describes the runtime structure,
-  project boundaries, and release checks.
+- [User guides](doc/index.md) cover installation, recording, export, tuning,
+  MIDI and presets.
 - [Configuration model](schema.md) is generated from the current Pydantic models
   and checked by the test suite.
 
