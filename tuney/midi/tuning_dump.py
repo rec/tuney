@@ -59,6 +59,6 @@ def _frequency_bytes(frequency: float) -> list[int]:
 
 def _tuning_checksum(data: list[int]) -> int:
     checksum = 0
-    for b in [data[0], data[1], *data[3:]]:
+    for b in data:
         checksum ^= b
     return checksum

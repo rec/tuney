@@ -355,7 +355,9 @@ def test_midi_output_tuning_dump_uses_midi_tuning_standard() -> None:
     assert len(message.data) == 406
     assert message.data[21 : 21 + 6] == (0, 0, 0, 1, 0, 0)
     assert message.data[21 + 69 * 3 : 21 + 70 * 3] == (69, 0, 0)
-    assert message.data[-1] == tuning_dump._tuning_checksum(list(message.data[:-1]))
+    # The 128 equal-tempered pitches XOR to zero. The header and padded
+    # name contribute 0x08 and 0x73 respectively, including the tuning sub-ID.
+    assert message.data[-1] == 0x7B
 
 
 def test_midi_input_listener_converts_note_without_sending_output() -> None:
