@@ -67,3 +67,9 @@ class Scale(scale.Scale, frozen=False):
         tyro_option('-Y', name='scale-offset'),
         Numeric(column=3, row=0, min=-99, max=99, width=3),
     ] = Field(0, ge=-99, le=99)
+
+    @property
+    def note_errors(self) -> list[str]:
+        """Return text skipped between the note tokens recognized by uFor."""
+        text = self.accidental_names.canonical(self.notes or '')
+        return [s.strip() for s in self._note_re.split(text)[::2] if s.strip()]

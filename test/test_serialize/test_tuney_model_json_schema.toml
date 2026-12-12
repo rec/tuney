@@ -626,7 +626,7 @@ title = "TuningSource"
 type = "string"
 
 ["$defs".Waveform]
-enum = ["sine", "square", "triangle"]
+enum = ["sine", "square", "triangle", "parabolic"]
 title = "Waveform"
 type = "string"
 

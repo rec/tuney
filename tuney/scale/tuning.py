@@ -55,7 +55,7 @@ class Computed(BaseModel):
     def as_ratios(self) -> Ratios:
         definition = self.definition.as_ratios()
         assert definition.repeat_ratio is not None
-        return Ratios.from_strings([*definition.values[1:], definition.repeat_ratio])
+        return Ratios.from_strings([*definition.ratios[1:], definition.repeat_ratio])
 
 
 class Tuning(BaseModel, arbitrary_types_allowed=True):

@@ -43,10 +43,12 @@ dev = [
 
 [tool.uv]
 package = true
+override-dependencies = [
+    "ufor @ git+ssh://git@github.com/rec/ufor.git@main",
+]
 
 [tool.uv.sources]
 reccy = { git = "https://github.com/rec/reccy.git", branch = "main" }
-ufor = { git = "ssh://git@github.com/rec/ufor.git", branch = "main" }
 enge = { git = "ssh://git@github.com/rec/enge.git", branch = "main" }
 
 [tool.hatch.build.targets.wheel.force-include]

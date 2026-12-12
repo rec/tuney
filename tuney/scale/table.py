@@ -24,7 +24,7 @@ class Table(BaseModel):
     def definition(self) -> FrequencyTable:
         if not self.values:
             raise ValueError('No frequency table configured')
-        return FrequencyTable(values=[str(i) for i in self.values])
+        return FrequencyTable(frequencies=[str(i) for i in self.values])
 
     def __call__(self, note_delta: int) -> Frequency:
         return float(self.definition(note_delta))

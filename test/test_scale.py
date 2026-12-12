@@ -21,7 +21,7 @@ def test_accidentals_none_keeps_octave_steps_without_accidental_names() -> None:
     assert scale.note_count == 12
     assert scale.to_name(1) == 'C0'
     assert scale.to_number('C0') == 0
-    assert scale._to_notes('C♯ D') == (['C', 'D'], ['♯'])
+    assert Scale(accidentals=Accidentals.none, notes='C♯ D').note_errors == ['♯']
     with pytest.raises(ValueError, match='Bad number'):
         scale.to_number('C♯0')
 
@@ -130,12 +130,11 @@ def test_white_notes_reject_accidentals():
 def test_bad_notes_are_ignored() -> None:
     scale = Scale(notes='C frog D')
 
-    assert scale._to_notes(scale.notes or '') == (['C', 'D'], ['frog'])
     assert [''.join(i) for i in scale.flats_sharps] == ['CD', 'CD']
 
 
 def test_empty_or_bad_notes_use_scale_names() -> None:
-    assert Scale(notes='')._to_notes('') == (list('CDEFGAB'), [])
+    assert Scale(notes='').note_count == 7
     assert [''.join(i) for i in Scale(notes='frog').flats_sharps] == [
         'CDEFGAB',
         'CDEFGAB',

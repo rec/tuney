@@ -96,7 +96,7 @@ def test_table_is_finite_but_tuney_keeps_notes_in_instrument_range() -> None:
 
 def test_fractional_and_power_authoring_compiles_to_shared_ratios() -> None:
     ratios = Ratios(text='5/4; 2^(1/2); 2')
-    assert ratios.definition.values[1] == '5/4'
+    assert ratios.definition.ratios[1] == '5/4'
     assert ratios(2) == pytest.approx(2**0.5)
     assert ratios(4) == 2.5
 

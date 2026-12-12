@@ -289,8 +289,8 @@ def test_scale_note_errors_report_bad_notes_without_failing(
     _check_regression(
         file_regression,
         {
-            'bad_notes': control_panel._scale_note_errors(Scale(notes='C frog D')),
-            'good_notes': control_panel._scale_note_errors(Scale(notes='C D')),
+            'bad_notes': Scale(notes='C frog D').note_errors,
+            'good_notes': Scale(notes='C D').note_errors,
         },
     )
 

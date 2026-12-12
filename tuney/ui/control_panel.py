@@ -1098,7 +1098,7 @@ def _set_mapping_entry_state(
     if not isinstance(data, Scale):
         return False
 
-    note_errors = _scale_note_errors(data)
+    note_errors = data.note_errors
     has_note_buttons = _scale_has_note_buttons(data)
     if (name == 'notes' and note_errors) or not has_note_buttons:
         _set_invalid_scale_widget(entry, text_color)
@@ -1109,13 +1109,6 @@ def _set_mapping_entry_state(
         _clear_invalid_scale_widgets()
     _rebuild_note_grid_if_mapping_changed(parent, data)
     return False
-
-
-def _scale_note_errors(scale: Scale) -> list[str]:
-    if not scale.notes:
-        return []
-    _, errors = scale._to_notes(scale.notes)
-    return errors
 
 
 def _scale_has_note_buttons(scale: Scale) -> bool:

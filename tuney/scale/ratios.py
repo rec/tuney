@@ -36,7 +36,7 @@ class Ratios(BaseModel):
     def definition(self) -> RatioTable:
         entries = [str(i) for i in self.ratios]
         return RatioTable(
-            values=['1', *entries[:-1]],
+            ratios=['1', *entries[:-1]],
             repeat_ratio=entries[-1],
             name=self.name,
             description=self.desc,
@@ -61,7 +61,7 @@ class Ratios(BaseModel):
         definition = parse_scala(read_text_file(path), name=name or path.name)
         assert definition.repeat_ratio is not None
         return Ratios.from_strings(
-            [*definition.values[1:], definition.repeat_ratio],
+            [*definition.ratios[1:], definition.repeat_ratio],
             name=definition.name,
             desc=definition.description,
         )
