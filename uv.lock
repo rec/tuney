@@ -3,7 +3,7 @@ revision = 3
 requires-python = ">=3.13"
 
 [options]
-exclude-newer = "2026-12-06T12:23:39.995902Z"
+exclude-newer = "2026-12-06T12:25:41.183923Z"
 exclude-newer-span = "P1W"
 
 [manifest]
@@ -3812,7 +3812,7 @@ wheels = [
 
 [[package]]
 name = "tuney"
-version = "0.3.55"
+version = "0.4.0"
 source = { editable = "." }
 dependencies = [
     { name = "chardet" },
