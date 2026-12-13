@@ -2,15 +2,9 @@ from __future__ import annotations
 
 import sys
 from multiprocessing import freeze_support
-from pathlib import Path
 
 from tuney import __main__
-
-SOURCE_ROOT = Path(__file__).resolve().parents[1]
-if not getattr(sys, 'frozen', False) and str(SOURCE_ROOT) not in sys.path:
-    sys.path.insert(0, str(SOURCE_ROOT))
-
-from tuney.app import platform_info  # noqa: E402
+from tuney.app import platform_info
 
 
 def app_args(argv: list[str], *, frozen: bool) -> list[str]:

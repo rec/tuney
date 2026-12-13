@@ -1,9 +1,17 @@
+from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 
 import pytest
 
-from install.pyinstaller_entrypoint import app_args, main
 from tuney.app import platform_info
+
+spec = spec_from_file_location(
+    'entrypoint',
+    Path(__file__).resolve().parents[1] / 'install/pyinstaller_entrypoint.py',
+)
+assert spec is not None and spec.loader is not None
+entrypoint = module_from_spec(spec)
+spec.loader.exec_module(entrypoint)
 
 PYINSTALLER_COMMON_DEPENDENCY_FLAGS = [
     'uv run --with pyinstaller --with pillow pyinstaller',
@@ -31,15 +39,15 @@ PYINSTALLER_WORKFLOW_PLATFORM_FLAGS = [
 
 
 def test_frozen_app_defaults_to_gui_when_launched_without_arguments() -> None:
-    assert app_args(['Tuney'], frozen=True) == ['Tuney', '--gui']
+    assert entrypoint.app_args(['Tuney'], frozen=True) == ['Tuney', '--gui']
 
 
 def test_frozen_app_preserves_explicit_arguments() -> None:
-    assert app_args(['Tuney', '--help'], frozen=True) == ['Tuney', '--help']
+    assert entrypoint.app_args(['Tuney', '--help'], frozen=True) == ['Tuney', '--help']
 
 
 def test_regular_script_preserves_cli_default() -> None:
-    assert app_args(['install/pyinstaller_entrypoint.py'], frozen=False) == [
+    assert entrypoint.app_args(['install/pyinstaller_entrypoint.py'], frozen=False) == [
         'install/pyinstaller_entrypoint.py'
     ]
 
@@ -107,19 +115,21 @@ def test_frozen_entrypoint_logs_uncaught_errors(monkeypatch, tmp_path) -> None:
     def show_frozen_exception(error: BaseException, path: Path) -> None:
         messages.append((error, path))
 
-    monkeypatch.setattr('install.pyinstaller_entrypoint.app_args', fail)
+    monkeypatch.setattr(entrypoint, 'app_args', fail)
     monkeypatch.setattr(
-        'install.pyinstaller_entrypoint.platform_info.configure_logging',
+        platform_info,
+        'configure_logging',
         lambda: logging_configuration.append(True),
     )
     monkeypatch.setattr(
-        'install.pyinstaller_entrypoint.platform_info.log_exception',
+        platform_info,
+        'log_exception',
         lambda error: tmp_path / 'tuney' / 'tuney.log',
     )
     monkeypatch.setattr(platform_info, 'show_frozen_exception', show_frozen_exception)
 
     with pytest.raises(SystemExit) as error:
-        main()
+        entrypoint.main()
 
     assert error.value.code == 1
     log = tmp_path / 'tuney' / 'tuney.log'
