@@ -165,7 +165,8 @@ def on_trash_config_file(main_window: MainWindow, *_: object) -> None:
             f'Config file does not exist:\n\n{path}',
         )
         return
-    if not QFile.moveToTrash(str(path)):
+    moved, _trash_path = QFile.moveToTrash(str(path))
+    if not moved:
         QMessageBox.critical(
             main_window,
             'Put Config file in Trash',

@@ -4,9 +4,10 @@ import enum
 import inspect
 import json
 from functools import cache
-from typing import get_args, get_origin
+from typing import cast, get_args, get_origin
 
 from pydantic import BaseModel, TypeAdapter
+from typing_extensions import TypeForm
 from tyro._fields import field_list_from_type_or_callable
 
 from ..config.annotations import Display, Numeric, Options
@@ -174,5 +175,6 @@ def _entry_text(data: BaseModel, name: str, value: object, annotation: object) -
     if value is None:
         return ''
     if isinstance(value, list | dict):
-        return json.dumps(TypeAdapter(annotation).dump_python(value, mode='json'))
+        adapter = TypeAdapter(cast(TypeForm[object], annotation))
+        return json.dumps(adapter.dump_python(value, mode='json'))
     return str(value)

@@ -4,6 +4,7 @@ import sys
 import tempfile
 from importlib.metadata import version
 from pathlib import Path
+from unittest.mock import patch
 
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QKeyEvent, QKeySequence
@@ -692,10 +693,12 @@ def test_app_activate_and_history() -> None:
     trashed = []
 
     class FakeFile:
+        moved = True
+
         @staticmethod
-        def moveToTrash(path: str) -> bool:
+        def moveToTrash(path: str) -> tuple[bool, str]:
             trashed.append(path)
-            return True
+            return FakeFile.moved, ''
 
     file_commands.QFile = FakeFile
 
@@ -708,6 +711,16 @@ def test_app_activate_and_history() -> None:
         MainWindow.on_trash_config_file(app)
 
         assert [Path(i).resolve() for i in trashed] == [config_file.resolve()]
+
+        FakeFile.moved = False
+        with patch.object(file_commands.QMessageBox, 'critical') as critical:
+            MainWindow.on_trash_config_file(app)
+        critical.assert_called_once_with(
+            app,
+            'Put Config file in Trash',
+            f'Could not put config file in Trash:\n\n{config_file.resolve()}',
+        )
+        FakeFile.moved = True
 
     with tempfile.TemporaryDirectory() as tmp:
         trashed.clear()
